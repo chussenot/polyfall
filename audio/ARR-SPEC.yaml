@@ -167,4 +167,29 @@ title_theme:   # title.score: the title screen loop, compose.py title()
   roster: [celli pizzicato (cell of 3, every bar), violas spiccato (cell of 4, odd bars), synth glass (cell of 5, even bars), bowed strings pad, double bass, low D drone, one tick a bar]
   loop: "loop on; the last bar's Am7 pad rings into the Dm9 at the top"
   measured: {frames: 2035712, blocks: 497, peak_dBFS: -3.3, rms_dBFS: -19.8}
+theme_french:   # theme_french.score: an alternative gameplay loop, french.py (not wired into the game)
+  intent: "The same game in a French-touch house club: filtered disco, four on the floor, the theme's motif sung through a talkbox."
+  tempo: 365.87        # pulses a minute (a kick every 3 pulses = 121.96 BPM); nearest to 366 at which 48 bars last exactly 1017 blocks
+  meter: "12/8, 3 + 4 + 5; kick on pulses 1, 4, 7, 10 against the cells' 1, 4, 8"
+  bars: 48
+  duration_s: 94.46
+  form: "IN (filter closed, opening) 8 | A 8 | B 8 | A2 8 | BR (pad, muted kick, riser) 8 | C (filter open past A) 8"
+  harmony: "compose.CHORDS only; A and A2 follow the theme's A, B its B, every section ends on G or A into Dm9"
+  material: "The theme's motif (M1, M2 and their MELODY variants) plus new bars in its 3 + 4 + 5 shape; no quotation of any other song."
+  roster: [sine kick, clap on pulses 4 and 10, closed and off-beat open hats, three ticks (C7) on the cell heads, octave disco bass on the low cell, muted square pluck on the middle cell, triangle bell on the high cell, off-beat saw chord stabs and a saw pad on a bus compressed by the kick (sidechain pump), talkbox lead (saw + square through resonant band-pass formants, vibrato, glide)]
+  filter: "cutoff ramps on stab, pad, pluck, bass: -2.5 oct to 0 over the intro, down into the break, swept to +0.4 for C, closing over C's last two bars into the top"
+  loop: "loop on; reverb and echo tails ring into the intro"
+  measured: {frames: 4165632, blocks: 1017, peak_dBFS: -3.6, median_kweighted_400ms_dB: -17.9, theme_median_dB: -18.6, master_trim_dB: -9.1}
+theme_punk:   # theme_punk.score: an alternative gameplay loop, punk.py (not wired into the game)
+  intent: "The same game as an 8-bit punk band: chip timbres driven hard, fast, relentless."
+  tempo: 335.946       # pulses a minute (168 BPM); nearest to 336 at which 40 bars last exactly 923 blocks
+  meter: "12/8, 3 + 4 + 5; kick on the cell heads (1, 4, 8, plus 11 in A2 and C), snare on each cell's third pulse"
+  bars: 40
+  duration_s: 85.73
+  form: "I 4 | A 8 | B 6 | A2 8 | BR 4 | C 8 | T 2 (Bbmaj7, A into the top)"
+  harmony: "compose.CHORDS only, following the theme's sections"
+  material: "The theme's motif (M1, M2, MELODY) plus new bars in its shape; no quotation of any other song or game."
+  roster: [driven square power chords (root+5th+8ve) on every pulse, triangle eighth bass, 12.5% pulse arpeggios on the middle/high cells, 25% pulse lead with 12.5% double, sine kick, noise snare/hat, noise crash on section changes, snare rolls into B, C and the top]
+  loop: "loop on; crash and room tails ring into the top"
+  measured: {frames: 3780608, blocks: 923, peak_dBFS: -3.8, median_kweighted_400ms_dB: -18.9, p90_dB: -17.8, theme_median_dB: -18.6, theme_p90_dB: -15.1, master_trim_dB: -8.7, seed: 24}
 messages: []
