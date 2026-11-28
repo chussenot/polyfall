@@ -56,6 +56,36 @@ bass, no kick, one tick a bar. Ten bars, Dm9 to Am7, whose pad rings into the
 top of the loop. Its tempo, 155.97, makes the ten bars last exactly 497 blocks,
 derived like the theme's (`TITLE_TEMPO` in `compose.py`).
 
+## The French-touch alternative
+
+`theme_french.score` (from `french.py`, run `python3 audio/french.py`) is an
+alternative gameplay loop in a filtered disco-house style. It is not wired into
+the game. It keeps the theme's chords, the 3 + 4 + 5 bar, the three ticks and
+the motif; around them, a kick plays four to the bar (pulses 1, 4, 7, 10,
+crossing the cells), off-beat chord stabs and a pad pump against a compressor
+keyed by the kick, a muted pluck plays the middle cell, the bass plays the low
+cell in disco octaves, and a talkbox-like lead (saws through band-pass formants)
+sings the motif. A filter opens over the intro, closes into the break and opens
+wider for the last section. 48 bars at 365.87 pulses a minute (a 122 BPM kick)
+last 94.5 s, exactly 1017 blocks. `MASTER_TRIM` in `french.py` holds its median
+K-weighted loudness within 1 dB of the theme's; a master limiter keeps the file
+peak under -3 dBFS. Render it like the others, into `assets/theme_french.ogg`.
+
+## The 8-bit punk alternative
+
+`theme_punk.score` (from `punk.py`, run `python3 audio/punk.py`) is an
+alternative gameplay loop played by a chip band driven hard. It is not wired
+into the game. It keeps the theme's chords, the 3 + 4 + 5 bar and the motif: the
+low cell becomes square-wave power chords (root, fifth, octave) chugging every
+pulse with accents on the cell heads, a triangle bass plays every pulse, the
+middle and high cells are thin-pulse arpeggios, and a 25% pulse lead plays the
+motif (doubled a fifth up in A2, an octave up in C). Noise drums put the kick
+on each cell head and the snare on its third pulse; a crash marks every section.
+40 bars at 335.95 pulses a minute (168 BPM) last 85.7 s, exactly 923 blocks.
+`MASTER_TRIM` holds its median K-weighted loudness within 1 dB of the theme's.
+`SEED` is one whose Ogg encode decodes to whole blocks (some encodes pad 448
+frames at the end); check the frame count after any change.
+
 ## The sound effects
 
 `sfx.py` writes one score per effect into `sfx/`. There are two materials, so

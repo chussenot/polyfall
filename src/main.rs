@@ -7,7 +7,7 @@ mod sound;
 mod stage;
 mod title;
 use fx::{alpha, ease_out, Fx};
-use sound::{Desk, Speakers};
+use sound::{Cue, Desk, Speakers};
 use title::Title;
 
 const W: i32 = 12;
@@ -593,6 +593,18 @@ fn conf() -> Conf {
     }
 }
 
+/// The song for a new game: any of the three but the last one, at random. The staging build
+/// always plays the theme, which is the song the sound bench takes recordings apart against.
+fn next_song(last: &mut Cue) -> Cue {
+    *last = if cfg!(feature = "stage") {
+        Cue::Theme
+    } else {
+        let others: Vec<Cue> = Cue::SONGS.into_iter().filter(|s| s != last).collect();
+        others[rand::gen_range(0, others.len())]
+    };
+    *last
+}
+
 /// What the window shows: the title screen, or a game.
 #[derive(PartialEq)]
 enum Screen {
@@ -630,6 +642,7 @@ async fn main() {
     game.best = keep(0);
     let mut fx = Fx::default();
     let mut speakers = Speakers::load().await;
+    let mut song = Cue::Title; // the song of the last game; none yet, so the first is any of the three
     let mut desk = if screen == Screen::Title {
         Desk::title()
     } else {
@@ -652,7 +665,7 @@ async fn main() {
                 game = Game::new();
                 game.best = keep(game.score);
                 fx = Fx::default();
-                desk.restart();
+                desk.restart(next_song(&mut song));
             } else {
                 title.tick(get_frame_time());
                 desk.frame(false, get_frame_time());
@@ -676,7 +689,7 @@ async fn main() {
             game = Game::new();
             game.best = best;
             fx = Fx::default();
-            desk.restart();
+            desk.restart(next_song(&mut song));
         }
         if is_key_pressed(KeyCode::P) && !game.over {
             game.paused = !game.paused;
@@ -712,6 +725,21 @@ mod tests {
     use super::*;
 
     const FRAME: f32 = 1.0 / 60.0;
+
+    #[test]
+    #[cfg(not(feature = "stage"))]
+    fn each_new_game_gets_a_different_song_and_all_three_come_round() {
+        let mut song = Cue::Title;
+        let mut seen = std::collections::HashSet::new();
+        for _ in 0..200 {
+            let before = song;
+            let next = next_song(&mut song);
+            assert_ne!(next, before);
+            assert!(Cue::SONGS.contains(&next));
+            seen.insert(next as usize);
+        }
+        assert_eq!(seen.len(), 3);
+    }
 
     #[test]
     fn random_pieces_spawn_inside_the_well() {

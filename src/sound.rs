@@ -34,6 +34,8 @@ pub enum Cue {
     // music
     Title,
     Theme,
+    ThemeFrench,
+    ThemePunk,
     LevelUp,
     GameOver,
     // contact: what the piece physically does
@@ -56,9 +58,11 @@ pub enum Cue {
 }
 
 impl Cue {
-    const ALL: [Cue; 19] = [
+    const ALL: [Cue; 21] = [
         Cue::Title,
         Cue::Theme,
+        Cue::ThemeFrench,
+        Cue::ThemePunk,
         Cue::LevelUp,
         Cue::GameOver,
         Cue::MoveLeft,
@@ -77,6 +81,8 @@ impl Cue {
         Cue::Resume,
         Cue::NewGame,
     ];
+    /// The songs a game can be played to: one is picked for each new game.
+    pub const SONGS: [Cue; 3] = [Cue::Theme, Cue::ThemeFrench, Cue::ThemePunk];
     const CLEARS: [Cue; 5] = [
         Cue::Clear1,
         Cue::Clear2,
@@ -91,6 +97,8 @@ impl Cue {
         match self {
             Cue::Title => asset!("title.ogg"),
             Cue::Theme => asset!("theme.ogg"),
+            Cue::ThemeFrench => asset!("theme_french.ogg"),
+            Cue::ThemePunk => asset!("theme_punk.ogg"),
             Cue::LevelUp => asset!("level_up.ogg"),
             Cue::GameOver => asset!("game_over.ogg"),
             Cue::MoveLeft => asset!("sfx/move_left.wav"),
@@ -118,24 +126,26 @@ impl Cue {
 /// factor, for reading. `MASTER` then lowers them all together.
 fn level(cue: Cue) -> f32 {
     let balance = match cue {
-        Cue::Title => 0.60,   //  -4.4 dB: the title screen's theme, as loud as the game's
-        Cue::Theme => 0.60,   //  -4.4 dB: the bed; leaves the room the effects need
+        Cue::Title => 0.60, //  -4.4 dB: the title screen's theme, as loud as the game's
+        Cue::Theme => 0.60, //  -4.4 dB: the bed; leaves the room the effects need
+        Cue::ThemeFrench => 0.60, // the other two songs are as loud as the theme,
+        Cue::ThemePunk => 0.60, // so the effects sit the same over each of them
         Cue::LevelUp => 0.40, //  -8 dB
         Cue::GameOver => 0.70, //  -3 dB
         Cue::SoftDrop => 0.16, // -16 dB: the quietest sound in the game
         Cue::MoveLeft => 0.32, // -10 dB
         Cue::MoveRight => 0.32, // -10 dB
-        Cue::Rotate => 0.40,  //  -8 dB
+        Cue::Rotate => 0.40, //  -8 dB
         Cue::Blocked => 0.40, //  -8 dB: its tap carries it on small speakers
-        Cue::Lock => 0.53,    //  -5.5 dB
+        Cue::Lock => 0.53,  //  -5.5 dB
         Cue::HardDrop => 0.79, //  -2 dB, for the longest fall
-        Cue::Clear1 => 0.35,  //  -9 dB
-        Cue::Clear2 => 0.38,  //  -8.5 dB
-        Cue::Clear3 => 0.45,  //  -7 dB
-        Cue::Clear4 => 0.70,  //  -3 dB
-        Cue::Clear5 => 0.68,  //  -3.3 dB
-        Cue::Pause => 0.20,   // -14 dB
-        Cue::Resume => 0.20,  // -14 dB
+        Cue::Clear1 => 0.35, //  -9 dB
+        Cue::Clear2 => 0.38, //  -8.5 dB
+        Cue::Clear3 => 0.45, //  -7 dB
+        Cue::Clear4 => 0.70, //  -3 dB
+        Cue::Clear5 => 0.68, //  -3.3 dB
+        Cue::Pause => 0.20, // -14 dB
+        Cue::Resume => 0.20, // -14 dB
         Cue::NewGame => 0.22, // -13 dB
     };
     balance * MASTER
@@ -197,6 +207,7 @@ pub struct Desk {
     fade: f32,  // the theme around a pause: 1 playing, 0 paused
     over: bool, // the end of the game has stopped the theme
     music: f32, // the theme volume last ordered
+    song: Cue,  // the song this game is played to: one of `Cue::SONGS`
     title: f32, // the title theme, as a factor on its level: 1 on the title screen, then fading
     title_fading: bool,
 }
@@ -204,6 +215,11 @@ pub struct Desk {
 impl Desk {
     /// A desk with the theme already asked for.
     pub fn new() -> Self {
+        Desk::playing(Cue::Theme)
+    }
+
+    /// A desk with `song` already asked for: the music of this game.
+    fn playing(song: Cue) -> Self {
         let mut desk = Desk {
             orders: Vec::with_capacity(Cue::ALL.len() + 4),
             since_move: MOVE_GAP,
@@ -216,11 +232,12 @@ impl Desk {
             paused: false,
             fade: 1.0,
             over: false,
-            music: level(Cue::Theme),
+            music: level(song),
+            song,
             title: 0.0,
             title_fading: false,
         };
-        desk.orders.push(Order::Loop(Cue::Theme, desk.music));
+        desk.orders.push(Order::Loop(song, desk.music));
         desk
     }
 
@@ -327,7 +344,7 @@ impl Desk {
                 self.stop_run();
                 self.over = true;
                 // the ending replaces the music: a level-up cue from the same lock goes too
-                self.orders.push(Order::Stop(Cue::Theme));
+                self.orders.push(Order::Stop(self.song));
                 self.orders.push(Order::Stop(Cue::LevelUp));
                 self.play(Cue::GameOver, 1.0);
             }
@@ -348,7 +365,7 @@ impl Desk {
                 self.running = false;
                 self.duck_hold = 0.0;
                 for cue in Cue::ALL {
-                    if cue != Cue::Theme {
+                    if cue != self.song {
                         self.orders.push(Order::Stop(cue));
                     }
                 }
@@ -385,17 +402,18 @@ impl Desk {
                 self.orders.push(Order::Volume(Cue::Title, volume));
             }
         }
-        let music = level(Cue::Theme) * gain(self.duck) * self.fade;
+        let music = level(self.song) * gain(self.duck) * self.fade;
         if !self.over && music != self.music {
             self.music = music;
-            self.orders.push(Order::Volume(Cue::Theme, music));
+            self.orders.push(Order::Volume(self.song, music));
         }
     }
 
-    /// A new game: silence whatever the old one left ringing, then the theme from its first bar.
+    /// A new game, played to `song`: silence whatever the old one left ringing, then the song
+    /// from its first bar.
     /// Started from the title screen, the title theme is not cut: it fades out under the
     /// game's theme in `TITLE_FADE`.
-    pub fn restart(&mut self) {
+    pub fn restart(&mut self, song: Cue) {
         let from_title = self.title > 0.0;
         let mut orders = std::mem::take(&mut self.orders);
         orders.clear();
@@ -405,7 +423,7 @@ impl Desk {
                 .filter(|&cue| !(from_title && cue == Cue::Title))
                 .map(Order::Stop),
         );
-        *self = Desk::new();
+        *self = Desk::playing(song);
         if from_title {
             self.title = 1.0;
             self.title_fading = true;
@@ -879,7 +897,7 @@ mod tests {
     fn a_game_started_from_the_title_fades_the_title_theme_out_under_the_game_theme() {
         let mut d = Desk::title();
         taken(&mut d);
-        d.restart();
+        d.restart(Cue::Theme);
         let orders = taken(&mut d);
         assert!(!orders.contains(&Order::Stop(Cue::Title)));
         assert!(orders.contains(&Order::Loop(Cue::Theme, level(Cue::Theme))));
@@ -889,9 +907,33 @@ mod tests {
         assert!(volumes.windows(2).all(|w| w[1] < w[0]));
         assert!(volumes[0] < level(Cue::Title));
         // a second restart, mid-game, has no title theme left to fade
-        d.restart();
+        d.restart(Cue::Theme);
         assert!(taken(&mut d).contains(&Order::Stop(Cue::Title)));
         assert_eq!(title_after(&mut d, 2.0), (vec![], false));
+    }
+
+    #[test]
+    fn a_new_game_plays_its_own_song_and_the_desk_steers_that_song() {
+        for song in Cue::SONGS {
+            let mut d = desk();
+            d.restart(song);
+            let orders = taken(&mut d);
+            assert!(orders.contains(&Order::Loop(song, level(song))));
+            assert!(!orders
+                .iter()
+                .any(|o| matches!(o, Order::Loop(c, _) if *c != song)));
+            // a clear lowers this song, a pause leaves it running, the end stops it
+            d.on(&locked(4, 4));
+            d.frame(false, FRAME);
+            assert!(taken(&mut d)
+                .iter()
+                .any(|o| matches!(o, Order::Volume(c, v) if *c == song && *v < level(song))));
+            d.frame(true, FRAME);
+            assert!(!taken(&mut d).contains(&Order::Stop(song)));
+            d.frame(false, FRAME);
+            d.on(&Event::GameOver);
+            assert!(taken(&mut d).contains(&Order::Stop(song)));
+        }
     }
 
     #[test]
@@ -915,7 +957,7 @@ mod tests {
         d.on(&locked(4, 4));
         d.on(&Event::GameOver);
         d.frame(false, FRAME);
-        d.restart();
+        d.restart(Cue::Theme);
         let orders = taken(&mut d);
         let n = Cue::ALL.len();
         assert_eq!(orders[..n], Cue::ALL.map(Order::Stop));
