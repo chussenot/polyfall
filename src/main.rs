@@ -575,6 +575,11 @@ impl Game {
             draw_rectangle(x as f32 * CELL, 0.0, CELL, H as f32 * CELL, GUIDE);
         }
         draw_rectangle(W as f32 * CELL, 0.0, RAIL_W, H as f32 * CELL, RAIL);
+        // a new game's well comes up out of the background, under everything in it
+        let dawn = fx.dawn();
+        if dawn > 0.0 {
+            draw_rectangle(0.0, 0.0, W as f32 * CELL, H as f32 * CELL, alpha(BG, dawn));
+        }
         fx.draw_under();
         for (y, row) in self.grid.iter().enumerate() {
             for (x, &c) in row.iter().enumerate() {
@@ -830,10 +835,11 @@ fn conf() -> Conf {
     }
 }
 
-/// The song for a new game: any of the three but the last one, at random. The staging build
-/// always plays the theme, which is the song the sound bench takes recordings apart against.
+/// The song for a new game: the theme for the first game since the game was opened, then any
+/// of the three but the last one, at random. The staging build always plays the theme, which
+/// is the song the sound bench takes recordings apart against.
 fn next_song(last: &mut Cue) -> Cue {
-    *last = if cfg!(feature = "stage") {
+    *last = if cfg!(feature = "stage") || !Cue::SONGS.contains(last) {
         Cue::Theme
     } else {
         let others: Vec<Cue> = Cue::SONGS.into_iter().filter(|s| s != last).collect();
@@ -886,9 +892,9 @@ async fn main() {
     let mut title = Title::default();
     let mut game = Game::new();
     game.best = keep(0);
-    let mut fx = Fx::default();
+    let mut fx = Fx::start();
     let mut speakers = Speakers::load().await;
-    let mut song = Cue::Title; // the song of the last game; none yet, so the first is any of the three
+    let mut song = Cue::Title; // the song of the last game; none yet, so the first is the theme
     let mut desk = if screen == Screen::Title {
         Desk::title()
     } else {
@@ -917,7 +923,7 @@ async fn main() {
                 screen = Screen::Play;
                 game = Game::new();
                 game.best = keep(game.score);
-                fx = Fx::default();
+                fx = Fx::start();
                 desk.restart(next_song(&mut song));
                 input = Input::default();
             } else {
@@ -942,7 +948,7 @@ async fn main() {
             let best = keep(game.score);
             game = Game::new();
             game.best = best;
-            fx = Fx::default();
+            fx = Fx::start();
             desk.restart(next_song(&mut song));
         }
         if is_key_pressed(KeyCode::P) && !game.over {
@@ -984,6 +990,8 @@ mod tests {
     #[cfg(not(feature = "stage"))]
     fn each_new_game_gets_a_different_song_and_all_three_come_round() {
         let mut song = Cue::Title;
+        // the first game of a session is played to the theme, the game's own song
+        assert_eq!(next_song(&mut song), Cue::Theme);
         let mut seen = std::collections::HashSet::new();
         for _ in 0..200 {
             let before = song;

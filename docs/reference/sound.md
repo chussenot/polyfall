@@ -112,7 +112,7 @@ the two music cues use 400 ms.
 | `Pause`, `Resume` | The game pauses or resumes, by P or by itself. | Two glass notes: down for pause, up for resume. | 0.20 | -20.0 | -3.8 |
 | `NewGame` | R starts a new game. | Three glass notes, rising. | 0.22 | -19.1 | -0.9 |
 | `Title` | The title screen opens. | The opening theme: the game theme's chords and cells, slower and calmer, 46 s round. It fades out under `Theme` when a game starts. | 0.60 | -10.8 | +6.2 |
-| `Theme`, `ThemeFrench`, `ThemePunk` | A game starts: one of the three, at random. | The game's songs, each looping: the theme; the same chords and cells as French-touch house; the same as 8-bit punk with distortion. | 0.60 | -10.9 | 0 |
+| `Theme`, `ThemeFrench`, `ThemePunk` | A game starts: the theme for the first game, then one of the other two songs than the last, at random. | The game's songs, each looping: the theme; the same chords and cells as French-touch house; the same as 8-bit punk with distortion. | 0.60 | -10.9 | 0 |
 
 `python3 tools/sound/bench.py sheet` prints this table from the files and the
 levels as they are. Run it after changing either.
@@ -171,8 +171,10 @@ quarter second of near silence: the clear is heard first.
 
 ### Game over
 
-`GameOver` stops the theme and a level-up cue from the same lock, then plays
-its own cue. Nothing changes the theme's volume after that.
+`GameOver` stops a level-up cue from the same lock and plays its own cue. The
+song is not cut: it falls to nothing over `OVER_FADE` (`0.15` s) and is then
+stopped. Nothing changes its volume after that. The mixer takes a new volume
+once a block (93 ms), so the fade is two steps down, not a ramp.
 
 ### Pause and resume
 
@@ -191,8 +193,8 @@ were it dropped at once, the theme would jump up before it fades.
 ### Which song
 
 Every new game is played to one of `Cue::SONGS`, picked at random by `main`
-(`next_song`), never the song of the game before. The first game can get any of
-the three. Everything the desk does to the theme (ducks, pause fades, the stop
+(`next_song`), never the song of the game before. The first game after the program opens is
+played to `Theme`, the game's own song. Everything the desk does to the theme (ducks, pause fades, the stop
 at game over) it does to the song of this game. The three are as loud as one
 another, so the effects sit the same over each. The staging build always plays
 `Theme`, which is what the sound bench takes recordings apart against.

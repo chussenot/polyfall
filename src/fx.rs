@@ -25,6 +25,8 @@ const BUMP_TURN: f32 = 0.12; // radians a refused turn leans into the turn
 const TOUCH: f32 = 0.15; // seconds the line under a piece that came to rest lasts
 const TOUCH_LIGHT: f32 = 0.5; // its brightness at the start; a lock's line starts at 0.45 to 0.85
 const TURN_FLASH: f32 = 0.09; // seconds the piece stays brightened after a turn
+const START_SLIDE: f32 = -1.5; // cells; the first piece of a game comes in from further up
+const DAWN: f32 = 0.15; // seconds a new game's well takes to come up out of the background
 const SPAWN_SLIDE: f32 = -0.5; // cells; a new piece drops in from half a cell above its spawn row
 
 // --- lock and hard drop ---
@@ -295,6 +297,7 @@ pub struct Fx {
     scored: f32,
     levelled: f32,
     over: Option<f32>, // age of the end of the game
+    begun: f32,        // seconds since the game began
     rng: u32,          // own generator: effects must not disturb the sequence of pieces
 }
 
@@ -319,12 +322,29 @@ impl Default for Fx {
             scored: NEVER,
             levelled: NEVER,
             over: None,
+            begun: NEVER,
             rng: 0x9E37_79B9,
         }
     }
 }
 
 impl Fx {
+    /// The effects of a game that begins now: its first piece drops in, and the well comes up
+    /// out of the background. Nothing waits on either: the piece and its outline are where
+    /// they really are from the first frame, and keys are live.
+    pub fn start() -> Self {
+        Fx {
+            slide: vec2(0.0, START_SLIDE),
+            begun: 0.0,
+            ..Fx::default()
+        }
+    }
+
+    /// How much of the background still covers a new game's well, 1 to 0.
+    pub fn dawn(&self) -> f32 {
+        (1.0 - self.begun / DAWN).clamp(0.0, 1.0)
+    }
+
     /// Starts the effects of one game event.
     pub fn on(&mut self, event: Event) {
         match event {
@@ -518,6 +538,7 @@ impl Fx {
             &mut self.turned,
             &mut self.kicked,
             &mut self.scored,
+            &mut self.begun,
             &mut self.levelled,
         ] {
             *age += dt;
@@ -1251,6 +1272,21 @@ mod tests {
         for (a, b) in slow.3.iter().zip(&fast.3) {
             assert!((*a - *b).length() < 0.5, "{a} vs {b}");
         }
+    }
+
+    #[test]
+    fn a_new_game_arrives_and_then_is_as_any_other() {
+        let mut fx = Fx::start();
+        // the first piece comes in from above and the well from the background
+        assert_eq!(fx.piece_pose().0, vec2(0.0, START_SLIDE * CELL));
+        assert_eq!(fx.dawn(), 1.0);
+        fx.tick(DAWN / 2.0);
+        assert!(fx.dawn() > 0.0 && fx.dawn() < 1.0);
+        fx.tick(0.4);
+        assert!(fx.piece_pose().0.length() < 0.05 && fx.dawn() == 0.0);
+        // effects that are not a new game have no arrival
+        assert_eq!(Fx::default().dawn(), 0.0);
+        assert_eq!(Fx::default().piece_pose().0, Vec2::ZERO);
     }
 
     #[test]

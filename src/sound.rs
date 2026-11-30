@@ -174,6 +174,7 @@ const DUCK_HOLD: f32 = 0.25; // seconds the theme stays down under a row clear
 const DUCK_RELEASE: f32 = 5.0; // dB per second on the way back
 const FADE_OUT: f32 = 0.2; // seconds the theme takes to leave on a pause
 const FADE_IN: f32 = 0.3; // and to return
+const OVER_FADE: f32 = 0.15; // seconds the song takes to leave at the end of a game: a cut can click
 const TITLE_FADE: f32 = 1.2; // seconds the title theme takes to leave once a game starts
 
 /// Decibels the theme drops by while rows clear, by rows cleared at once.
@@ -208,11 +209,12 @@ pub struct Desk {
     duck: f32,         // dB off the theme now, <= 0
     duck_hold: f32,    // seconds before the duck starts to come back
     paused: bool,
-    fade: f32,  // the theme around a pause: 1 playing, 0 paused
-    over: bool, // the end of the game has stopped the theme
-    music: f32, // the theme volume last ordered
-    song: Cue,  // the song this game is played to: one of `Cue::SONGS`
-    title: f32, // the title theme, as a factor on its level: 1 on the title screen, then fading
+    fade: f32,   // the theme around a pause: 1 playing, 0 paused
+    over: bool,  // the end of the game has taken the theme away
+    ending: f32, // the song as the game ends, as a factor on its volume: 1, then down to 0
+    music: f32,  // the theme volume last ordered
+    song: Cue,   // the song this game is played to: one of `Cue::SONGS`
+    title: f32,  // the title theme, as a factor on its level: 1 on the title screen, then fading
     title_fading: bool,
 }
 
@@ -236,6 +238,7 @@ impl Desk {
             paused: false,
             fade: 1.0,
             over: false,
+            ending: 0.0,
             music: level(song),
             song,
             title: 0.0,
@@ -348,8 +351,9 @@ impl Desk {
             Event::GameOver => {
                 self.stop_run();
                 self.over = true;
-                // the ending replaces the music: a level-up cue from the same lock goes too
-                self.orders.push(Order::Stop(self.song));
+                // the ending replaces the music, which leaves in `OVER_FADE` rather than at a
+                // cut; a level-up cue from the same lock goes too
+                self.ending = 1.0;
                 self.orders.push(Order::Stop(Cue::LevelUp));
                 self.play(Cue::GameOver, 1.0);
             }
@@ -406,6 +410,14 @@ impl Desk {
                 let volume = level(Cue::Title) * (self.title * std::f32::consts::FRAC_PI_2).sin();
                 self.orders.push(Order::Volume(Cue::Title, volume));
             }
+        }
+        if self.ending > 0.0 {
+            self.ending = (self.ending - dt / OVER_FADE).max(0.0);
+            self.orders.push(if self.ending > 0.0 {
+                Order::Volume(self.song, self.music * self.ending)
+            } else {
+                Order::Stop(self.song)
+            });
         }
         let music = level(self.song) * gain(self.duck) * self.fade;
         if !self.over && music != self.music {
@@ -872,7 +884,24 @@ mod tests {
             .position(|o| matches!(o, Order::Play(Cue::LevelUp, _)))
             .unwrap();
         assert!(stop(Cue::LevelUp) > level_up);
-        assert!(orders.contains(&Order::Stop(Cue::Theme)));
+        // the theme is not cut: it falls away over `OVER_FADE`, and only then stops
+        assert!(!orders.contains(&Order::Stop(Cue::Theme)));
+        let mut fading = Vec::new();
+        let mut stopped_after = None;
+        for frame in 1..=20 {
+            d.frame(false, FRAME);
+            for o in taken(&mut d) {
+                match o {
+                    Order::Volume(Cue::Theme, v) => fading.push(v),
+                    Order::Stop(Cue::Theme) => stopped_after = Some(frame as f32 * FRAME),
+                    _ => {}
+                }
+            }
+        }
+        assert!(fading.len() > 3 && fading.windows(2).all(|w| w[1] < w[0]));
+        assert!(fading[0] < level(Cue::Theme));
+        let stopped_after = stopped_after.expect("the theme stops once it has faded");
+        assert!((stopped_after - OVER_FADE).abs() <= FRAME);
         // the duck those rows started must not reach a theme that is no longer playing
         assert!(theme_after(&mut d, false, 5.0).is_empty());
     }
@@ -944,7 +973,12 @@ mod tests {
             assert!(!taken(&mut d).contains(&Order::Stop(song)));
             d.frame(false, FRAME);
             d.on(&Event::GameOver);
-            assert!(taken(&mut d).contains(&Order::Stop(song)));
+            let mut after = taken(&mut d);
+            for _ in 0..12 {
+                d.frame(false, FRAME);
+                after.extend(taken(&mut d));
+            }
+            assert!(after.contains(&Order::Stop(song)));
         }
     }
 
