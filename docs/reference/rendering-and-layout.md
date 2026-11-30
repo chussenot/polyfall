@@ -16,7 +16,7 @@ source:
   - LANDING_FILL
   - SETTLED
   - ACCENT
-  - settled
+  - Tile
   - GLOW
   - GLOW_FADE
   - conf
@@ -98,16 +98,48 @@ the `Fx` values and changes neither.
 7. The falling piece.
 8. `Fx::draw_over`: contact lines, the hard-drop ring and fragments.
 
-A cell is a filled square of 28 units (`CELL - 2`), inset by 1 unit on each
-side. Two neighbouring cells are therefore 2 units apart.
+A cell is a tile of 28 units (`CELL - 2`), inset by 1 unit on each side. Two
+neighbouring cells are therefore 2 units apart. See [Tiles](#tiles) for how
+one is drawn.
 
 `Fx::block(x, y)` returns the rectangle of each locked cell. At rest it is the
 square above. For a short time after a lock it is compressed, and after a row
 is removed it is higher than its real place.
 
-`draw_piece` draws the falling piece. `Fx::piece_pose()` gives it an offset and
-an angle, both zero at rest, so that a move or a turn is seen as a short
-motion.
+`Fx::piece_pose()` gives the falling piece an offset and an angle, both zero
+at rest, so that a move or a turn is seen as a short motion. The piece is
+drawn as tiles. While its angle is past `TURNING` (`0.02` radians) it is drawn
+flat by `draw_piece` instead: a tile's edges are lit from above and would turn
+with it. The faint copy behind a moving piece is flat too.
+
+### Tiles
+
+`src/tile.rs` draws a cell as a cut tile: `Tile::draw(rect)`. It uses
+rectangles and triangles only, about 11 a cell.
+
+| Part | At 28 units | Colour |
+| --- | --- | --- |
+| Corners | Cut by 2 units | |
+| Light edge | 2 units along the top | The face moved 38% to white; 20% once locked |
+| Face | The rest | The piece's colour; moved `SETTLED` (10%) to `WELL` once locked |
+| Shade edge | 3 units along the bottom | The face moved 30% to black |
+| Size mark | Centred in the face | The face moved 26% to black; 15% once locked |
+
+The size mark tells the size of a piece without colour: nothing for 3 cells, a
+square of 6 units for 4, a frame of 12 units with a stroke of 2 for 5. It is
+left out of a tile whose side is under 20 units, which is the `THEN` preview.
+
+Every measure scales with the rectangle, in whole units. That is how a tile
+squashes when its piece lands (`Fx::block`) and how the previews are drawn.
+`Tile.glow` lights every part toward white: the flash of a lock or a turn, the
+heat of a resting piece, the tell of a multi-row clear. `Tile.alpha` draws the
+whole tile fainter, as on the title screen.
+
+A locked tile with an empty cell below it casts a shadow into the gap
+(`tile::shadow`): 3 units high, black at 27%, inset by 4 units on each side.
+
+Removed rows stay tiles until the sweep reaches each cell, then light up and
+shrink as flat squares.
 
 ### Landing outline
 
@@ -213,8 +245,8 @@ All colours are constants built with `Color::new(r, g, b, a)`.
 | `COLORS[2]` | 0.965, 0.941, 0.863, 1.0 | Pieces of 5 cells (bone). |
 | `ACCENT` | 0.435, 0.839, 0.706, 1.0 | Events only: the level rising, points gained. Never a piece. |
 
-A locked cell is drawn in `settled(colour)`: its colour moved `SETTLED` (10%)
-of the way to `WELL`. The falling piece is then the brightest thing in the
+A locked cell is drawn in its colour moved `SETTLED` (10%) of the way to
+`WELL` (`Tile::face`). The falling piece is then the brightest thing in the
 well.
 
 Effects add no colour of their own. They use the colour of the piece or cell

@@ -142,7 +142,7 @@ the keyboard and passes the values in. Follow the same pattern for new logic.
 
 Only these functions call drawing, time or input functions, and none of them is
 tested: `main`, `Input::read`, `Game::draw`, `Game::draw_well`,
-`Game::draw_panel`, `Game::draw_overlay`, `draw_piece`, everything in `Type`,
+`Game::draw_panel`, `Game::draw_overlay`, `draw_piece`, everything in `Type`, `Tile::draw`,
 `Title::draw`, `Fx::draw_under`,
 `Fx::draw_clear` and `Fx::draw_over`. `Game::update(input, dt)` reads neither:
 `main` reads the keyboard into an `Input`, cuts the frame time to `MAX_DT`
@@ -194,8 +194,8 @@ are in the module `src/fx.rs`, the sound and its tests in the module
 in `assets/fonts`, all compiled into the binary, and there are no
 configuration files. [Components](architecture/components.md) maps the three
 files. The small module `src/best.rs` reads and writes the best score, and
-`src/title.rs` draws the title screen, and `src/ui.rs` holds the type: labels,
-numbers and key caps.
+`src/title.rs` draws the title screen, `src/ui.rs` holds the type (labels,
+numbers and key caps) and `src/tile.rs` draws a cell.
 
 A fourth file, `src/stage.rs`, is not part of the game as shipped. See
 [The sound bench](#the-sound-bench).
