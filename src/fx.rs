@@ -6,6 +6,7 @@
 //! timing. Every effect is a function of its own age in seconds, so it looks the same at any
 //! frame rate.
 
+use crate::tile::Tile;
 use crate::{Event, Grid, ACCENT, CELL, COLORS, H, W};
 use macroquad::prelude::*;
 use std::f32::consts::FRAC_PI_2;
@@ -754,13 +755,13 @@ impl Fx {
                 let base = piece_color(c.cells[i][x]);
                 let t = c.reached(i, x);
                 // waiting for the sweep, then lit, then shrinking to nothing
+                // before anything moves, two rows or more show at once how many they are
+                let tell = if c.rows.len() > 1 {
+                    0.25 * fade(c.clock(), TELL)
+                } else {
+                    0.0
+                };
                 let (color, scale) = if t < 0.0 {
-                    // before anything moves, two rows or more show at once how many they are
-                    let tell = if c.rows.len() > 1 {
-                        0.25 * fade(c.clock(), TELL)
-                    } else {
-                        0.0
-                    };
                     (mix(base, WHITE, tell), 1.0)
                 } else if t < HOLD {
                     (mix(base, WHITE, 0.9 * ease_out(t / 0.03)), 1.0)
@@ -771,7 +772,17 @@ impl Fx {
                 };
                 let side = (CELL - 2.0) * scale;
                 let inset = (CELL - side) / 2.0;
-                draw_rectangle(x as f32 * CELL + inset, y + inset, side, side, color);
+                let r = Rect::new(x as f32 * CELL + inset, y + inset, side, side);
+                if t < 0.0 {
+                    // still a tile of the stack until the sweep reaches it
+                    Tile {
+                        glow: tell,
+                        ..Tile::locked(c.cells[i][x])
+                    }
+                    .draw(r);
+                } else {
+                    draw_rectangle(r.x, r.y, r.w, r.h, color);
+                }
             }
             // the two fronts of the sweep, leaving the column where the piece closed the row
             let since = c.swept(i);

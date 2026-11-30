@@ -4,6 +4,7 @@
 //! It only draws. `main` reads the keys and owns the music; nothing here touches a game.
 
 use crate::fx::{alpha, ease_out};
+use crate::tile::Tile;
 use crate::ui::{self, Key, Type};
 use crate::{
     random_piece, Piece, Rng, BG, CELL, COLORS, DIM, GUIDE, PANEL, RAIL, RAIL_W, TEXT, VIEW_H, W,
@@ -78,10 +79,13 @@ impl Title {
             draw_rectangle(x as f32 * CELL, 0.0, CELL, VIEW_H, GUIDE);
         }
         for d in &self.drifts {
-            let color = alpha(COLORS[d.piece.color as usize - 1], 0.35);
+            let look = Tile {
+                alpha: 0.35,
+                ..Tile::falling(d.piece.color)
+            };
             for &(cx, cy) in &d.piece.cells {
                 let (x, y) = ((d.piece.x + cx) as f32 * CELL, d.y + cy as f32 * CELL);
-                draw_rectangle(x + 1.0, y + 1.0, CELL - 2.0, CELL - 2.0, color);
+                look.draw(Rect::new(x + 1.0, y + 1.0, CELL - 2.0, CELL - 2.0));
             }
         }
 

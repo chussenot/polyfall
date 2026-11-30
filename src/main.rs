@@ -5,10 +5,12 @@ mod fx;
 mod sound;
 #[cfg(feature = "stage")]
 mod stage;
+mod tile;
 mod title;
 mod ui;
 use fx::{alpha, ease_out, Fx};
 use sound::{Cue, Desk, Speakers};
+use tile::Tile;
 use title::Title;
 use ui::{Key, Type};
 
@@ -47,20 +49,8 @@ const FAINT: Color = Color::new(0.486, 0.510, 0.596, 1.0); // the quietest label
 const LANDING_LINE: f32 = 0.85;
 const LANDING_FILL: f32 = 0.10;
 const WARM_LINE: f32 = 0.9; // and the brightness, then, of the line under its resting cells
+const TURNING: f32 = 0.02; // radians: past this the falling piece is drawn flat
 const WARM: f32 = 0.30; // the most white a resting piece takes on, just before it locks
-const SETTLED: f32 = 0.10; // how far a locked cell's colour moves toward the well: the falling piece is the brightest thing in it
-
-/// The colour of a cell once it is part of the stack: a little duller than in the hand.
-fn settled(color: Color) -> Color {
-    let mix = |a: f32, b: f32| a + (b - a) * SETTLED;
-    Color::new(
-        mix(color.r, WELL.r),
-        mix(color.g, WELL.g),
-        mix(color.b, WELL.b),
-        1.0,
-    )
-}
-
 type Grid = [[u8; W as usize]; H as usize];
 
 /// Something that happened in the game, for the effects in `fx` and the sound in `sound` to
@@ -590,9 +580,14 @@ impl Game {
             for (x, &c) in row.iter().enumerate() {
                 if c != 0 {
                     let (r, flash) = fx.block(x, y);
-                    draw_rectangle(r.x, r.y, r.w, r.h, settled(COLORS[c as usize - 1]));
-                    if flash > 0.0 {
-                        draw_rectangle(r.x, r.y, r.w, r.h, alpha(WHITE, flash));
+                    Tile {
+                        glow: flash,
+                        ..Tile::locked(c)
+                    }
+                    .draw(r);
+                    // an overhang casts a little shadow into the gap under it
+                    if y + 1 < H as usize && self.grid[y + 1][x] == 0 {
+                        tile::shadow(r);
                     }
                 }
             }
@@ -619,13 +614,27 @@ impl Game {
             let behind = vec2(slide.x * 1.8, slide.y);
             draw_piece(p, behind, spin * 1.6, alpha(color, 0.2 * moving));
         }
-        draw_piece(p, slide, spin, color);
         // A resting piece warms toward white as its lock delay runs out, slowly at first: the
         // last third of the delay is plainly hot. A move that restarts the delay cools it at
         // once; when the restarts are spent it no longer cools. State, not an effect.
         let heat = (self.ground / LOCK_DELAY).powi(2);
-        if flash + WARM * heat > 0.0 {
-            draw_piece(p, slide, spin, alpha(WHITE, flash + WARM * heat));
+        let glow = flash + WARM * heat;
+        if spin.abs() > TURNING {
+            // while it turns, the flat face only: a tile's edges are lit from above, and would
+            // turn with it
+            draw_piece(p, slide, spin, color);
+            if glow > 0.0 {
+                draw_piece(p, slide, spin, alpha(WHITE, glow));
+            }
+        } else {
+            let look = Tile {
+                glow,
+                ..Tile::falling(p.color)
+            };
+            for &(cx, cy) in &p.cells {
+                let at = vec2((p.x + cx) as f32, (p.y + cy) as f32) * CELL + slide;
+                look.draw(Rect::new(at.x + 1.0, at.y + 1.0, CELL - 2.0, CELL - 2.0));
+            }
         }
         // The palest pieces have little white left to take on, so the same heat also shows
         // where no colour can hide it: a line under every cell that rests on something.
@@ -722,13 +731,7 @@ impl Game {
             let (ox, oy) = (px + span(|c| c.0), by + span(|c| c.1));
             for &(cx, cy) in &p.cells {
                 let (x, y) = (ox + cx as f32 * cell, oy + cy as f32 * cell);
-                draw_rectangle(
-                    x + 1.0,
-                    y + 1.0,
-                    cell - 2.0,
-                    cell - 2.0,
-                    COLORS[p.color as usize - 1],
-                );
+                Tile::falling(p.color).draw(Rect::new(x + 1.0, y + 1.0, cell - 2.0, cell - 2.0));
             }
         };
         label("NEXT", px, 186.0, DIM);
