@@ -88,6 +88,28 @@ impl Rng {
     }
 }
 
+/// Moves the cells so that `(0, 0)`, the cell a piece turns about, is its most central one:
+/// the cell nearest the centre of mass, then nearest the middle of the bounding box, then the
+/// earliest. A turn then moves the piece as little as a turn about a cell can, and two pieces
+/// that look alike turn alike. All in whole numbers, so nothing depends on rounding.
+fn recentre(cells: &mut [(i32, i32)]) {
+    let n = cells.len() as i32;
+    let sum = cells.iter().fold((0, 0), |s, c| (s.0 + c.0, s.1 + c.1));
+    let span = |f: fn(&(i32, i32)) -> i32| {
+        cells.iter().map(f).min().unwrap() + cells.iter().map(f).max().unwrap()
+    };
+    let mid = (span(|c| c.0), span(|c| c.1));
+    let off_centre = |c: &(i32, i32)| {
+        let mass = (n * c.0 - sum.0).pow(2) + (n * c.1 - sum.1).pow(2);
+        let middle = (2 * c.0 - mid.0).pow(2) + (2 * c.1 - mid.1).pow(2);
+        (mass, middle)
+    };
+    let pivot = *cells.iter().min_by_key(|c| off_centre(c)).unwrap();
+    for c in cells.iter_mut() {
+        *c = (c.0 - pivot.0, c.1 - pivot.1);
+    }
+}
+
 /// Grows a random connected shape of 3 to 5 cells.
 fn random_piece(rng: &mut Rng) -> Piece {
     let n = 3 + rng.below(3);
@@ -99,6 +121,7 @@ fn random_piece(rng: &mut Rng) -> Piece {
             cells.push((x + dx, y + dy));
         }
     }
+    recentre(&mut cells);
     let top = cells.iter().map(|c| c.1).min().unwrap();
     Piece {
         cells,
@@ -232,17 +255,44 @@ impl Game {
                         || self.grid[gy as usize][gx as usize] == 0
                 })
         };
-        // nudge sideways if the turned shape hits a wall or the stack, else down one row (spawn row)
-        // shortcut: a single row down, so a shape poking 2+ rows above row 0 still refuses; add more rows if that matters
-        for (dx, dy) in [(0i32, 0), (-1, 0), (1, 0), (-2, 0), (2, 0), (0, 1)] {
-            // two cells only to clear a wall, never to hop over stack blocks
-            if dx.abs() == 2 && !wall_only(dx / 2) {
+        // one row down was stopped by the top of the well alone: some cell is above row 0 and
+        // every other cell is on an empty one
+        let top_only = || {
+            let cells = || turned.iter().map(|&(cx, cy)| (px + cx, py + cy + 1));
+            cells().any(|(_, gy)| gy < 0)
+                && cells().all(|(gx, gy)| {
+                    gy < 0
+                        || ((0..W).contains(&gx)
+                            && (0..H).contains(&gy)
+                            && self.grid[gy as usize][gx as usize] == 0)
+                })
+        };
+        // In order: where it is; a nudge sideways off a wall or the stack; down, off the top of
+        // the well; and last, up one row, off whatever it rests on.
+        for (dx, dy) in [
+            (0i32, 0),
+            (-1, 0),
+            (1, 0),
+            (-2, 0),
+            (2, 0),
+            (0, 1),
+            (0, 2),
+            (0, -1),
+        ] {
+            // two cells only to clear a wall or the top, never to hop over stack blocks
+            if (dx.abs() == 2 && !wall_only(dx / 2)) || (dy == 2 && !top_only()) {
+                continue;
+            }
+            // A step up could keep a piece alive for ever: up, turn back, fall, again. So it
+            // is paid for with one of the piece's lock resets, and stops when they are spent.
+            if dy == -1 && self.resets >= LOCK_RESETS {
                 continue;
             }
             if self.fits(&turned, px + dx, py + dy) {
                 self.piece.x += dx;
                 self.piece.y += dy;
                 self.piece.cells = turned;
+                self.resets += (dy == -1) as u32;
                 self.events.push(Event::Rotated { dx, dy });
                 return;
             }
@@ -1324,6 +1374,165 @@ mod tests {
         };
         g.lock();
         assert_eq!((g.piece.cells.clone(), g.next.cells.clone()), (next, after));
+    }
+
+    #[test]
+    fn a_piece_turns_about_its_most_central_cell() {
+        let mut rng = Rng(11);
+        for _ in 0..10_000 {
+            let p = random_piece(&mut rng);
+            assert!(p.cells.contains(&(0, 0)));
+            // no cell is nearer the centre of mass than the pivot, and none is far from it
+            let n = p.cells.len() as i32;
+            let sum = p.cells.iter().fold((0, 0), |s, c| (s.0 + c.0, s.1 + c.1));
+            let off = |c: &(i32, i32)| (n * c.0 - sum.0).pow(2) + (n * c.1 - sum.1).pow(2);
+            assert!(
+                p.cells.iter().all(|c| off(c) >= off(&(0, 0))),
+                "{:?}",
+                p.cells
+            );
+            assert!(p
+                .cells
+                .iter()
+                .all(|c| c.0.abs() <= 2 && c.1.abs() <= 2 && c.0.abs() + c.1.abs() <= 3));
+        }
+        // a bar of three turns about its middle, whichever end it was grown from
+        let mut bar = vec![(0, 0), (1, 0), (2, 0)];
+        recentre(&mut bar);
+        assert_eq!(bar, vec![(-1, 0), (0, 0), (1, 0)]);
+    }
+
+    /// A bar of three lying on the floor, in an otherwise empty well.
+    fn bar_on_the_floor() -> Game {
+        let mut g = Game::seeded(5);
+        g.piece = Piece {
+            cells: vec![(-1, 0), (0, 0), (1, 0)],
+            x: 5,
+            y: H - 1,
+            color: 1,
+        };
+        g
+    }
+
+    #[test]
+    fn a_piece_lying_on_the_floor_turns_by_stepping_up_and_pays_a_lock_reset() {
+        let mut g = bar_on_the_floor();
+        g.rotate();
+        assert_eq!(g.events, vec![Event::Rotated { dx: 0, dy: -1 }]);
+        assert_eq!((g.piece.x, g.piece.y, g.resets), (5, H - 2, 1));
+        assert!(g.fits(&g.piece.cells, g.piece.x, g.piece.y));
+        // with the resets spent, the same turn is refused
+        let mut g = bar_on_the_floor();
+        g.resets = LOCK_RESETS;
+        g.rotate();
+        assert_eq!(g.events, vec![Event::Blocked]);
+        assert_eq!(g.piece.y, H - 1);
+        // the step up never passes through a locked cell
+        let mut g = bar_on_the_floor();
+        g.grid[H as usize - 3][5] = 1; // right where the upright bar's top would go
+        g.rotate();
+        assert_eq!(g.events, vec![Event::Blocked]);
+    }
+
+    #[test]
+    fn a_piece_turned_on_every_frame_still_locks() {
+        let mut g = bar_on_the_floor();
+        let turn = Input {
+            rotate: true,
+            ..Input::default()
+        };
+        let mut seconds = 0.0;
+        while !locked(&g) && seconds < 20.0 {
+            g.update(turn, FRAME);
+            seconds += FRAME;
+        }
+        assert!(locked(&g), "still free after {seconds} s");
+        assert!(g.grid[H as usize - 1].iter().any(|&c| c != 0));
+    }
+
+    #[test]
+    fn a_turn_on_the_top_row_steps_down_two_rows_only_past_the_top_of_the_well() {
+        // an upright bar of five would reach two rows above the well
+        let lying = || Piece {
+            cells: vec![(-2, 0), (-1, 0), (0, 0), (1, 0), (2, 0)],
+            x: 5,
+            y: 0,
+            color: 3,
+        };
+        let mut g = Game::seeded(5);
+        g.piece = lying();
+        g.rotate();
+        assert_eq!(g.events, vec![Event::Rotated { dx: 0, dy: 2 }]);
+        // but not when a locked cell is what stops the single step down
+        let mut g = Game::seeded(5);
+        g.piece = lying();
+        g.grid[3][5] = 1; // in the upright bar's way, one row down and two
+        g.resets = LOCK_RESETS; // and no step up either
+        g.rotate();
+        assert_eq!(g.events, vec![Event::Blocked]);
+    }
+
+    #[test]
+    fn turns_are_rarely_refused_at_the_top_never_at_a_wall_and_seldom_on_the_floor() {
+        // the figures of tools/studio/rotation.py, measured on the game's own code
+        let mut rng = Rng(20261130);
+        let (mut floor, mut floor_refused) = (0u32, 0u32);
+        for _ in 0..3000 {
+            let fresh = random_piece(&mut rng);
+            // the first turn of a new piece always works
+            let mut g = Game::seeded(1);
+            g.piece = Piece {
+                cells: fresh.cells.clone(),
+                ..fresh
+            };
+            g.rotate();
+            assert!(
+                matches!(g.events[0], Event::Rotated { .. }),
+                "{:?}",
+                g.piece.cells
+            );
+            // every way up, every column
+            let mut cells = fresh.cells.clone();
+            for _ in 0..4 {
+                cells = cells.iter().map(|&(x, y)| (-y, x)).collect();
+                let low = cells.iter().map(|c| c.1).max().unwrap();
+                for x in 0..W {
+                    let mut g = Game::seeded(1);
+                    if !g.fits(&cells, x, 10) {
+                        continue;
+                    }
+                    // in mid-well, against a wall or not, a turn is never refused
+                    g.piece = Piece {
+                        cells: cells.clone(),
+                        x,
+                        y: 10,
+                        color: 1,
+                    };
+                    g.rotate();
+                    assert!(
+                        matches!(g.events[0], Event::Rotated { .. }),
+                        "{cells:?} at {x}"
+                    );
+                    // resting on the floor
+                    let mut g = Game::seeded(1);
+                    g.piece = Piece {
+                        cells: cells.clone(),
+                        x,
+                        y: H - 1 - low,
+                        color: 1,
+                    };
+                    g.rotate();
+                    floor += 1;
+                    floor_refused += (g.events[0] == Event::Blocked) as u32;
+                }
+            }
+        }
+        let share = floor_refused as f32 / floor as f32;
+        assert!(
+            share < 0.03,
+            "{:.1}% of turns on the floor refused",
+            share * 100.0
+        );
     }
 
     #[test]

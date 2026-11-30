@@ -54,6 +54,12 @@ author of the game decides. The work packages are in the
 | A3 | The sound bench checks headroom over all three songs. | Theme only, as today. | The worst case is over the French-touch song, at -1.0 dBFS, and the bench does not look there. |
 | A4 | No per-song levels for effects. | Offsets per song. | Measured: no effect is masked more over the new songs than over the theme. |
 
+## Deviations in Stage B
+
+| Package | Deviation |
+| --- | --- |
+| 1 | None. Measured in the game's own code: no refusal on the first turn or in mid-well, under 3% on an empty floor. A step up taken while the piece still rests afterwards is charged twice, once by the kick and once as a move on the ground: the price errs on the side of locking. |
+
 ## Deliberately not changed
 
 - The generator's distribution, the three sizes and colour by size.

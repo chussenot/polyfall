@@ -32,8 +32,11 @@ let turned: Vec<_> = self.piece.cells.iter().map(|&(x, y)| (-y, x)).collect();
 Rows are numbered downward, so the player sees a quarter turn clockwise: the
 cell right of the centre, `(1, 0)`, goes below it, `(0, 1)`.
 
-- The piece turns around its cell `(0, 0)`. That is the first cell
-  `random_piece` created, not the middle of the shape.
+- The piece turns around its cell `(0, 0)`. `recentre` makes that the most
+  central cell when the piece is made: the cell nearest the centre of mass,
+  then nearest the middle of the bounding box. A turn then moves the piece by
+  0.68 cells on average, where turning about the first cell grown moved it
+  by 1.03, and two pieces that look alike turn alike.
 - There is one direction of rotation. No key turns the other way.
 - Four turns in open space bring the piece back to the same cells at the same
   position.
@@ -52,9 +55,19 @@ moves by the offset and takes the turned cells.
 | 4 | `(-2, 0)` | Two columns left | Only if `wall_only(-1)` is true |
 | 5 | `(2, 0)` | Two columns right | Only if `wall_only(1)` is true |
 | 6 | `(0, 1)` | One row down | Always |
+| 7 | `(0, 2)` | Two rows down | Only if `top_only()` is true: kick 6 was stopped by the top of the well alone |
+| 8 | `(0, -1)` | One row up | Only while the piece has lock resets left. It uses one. |
 
-Kick 6 exists for a piece at the top of the well: its turned shape may reach
-above row 0, and one row down makes room.
+Kicks 6 and 7 exist for a piece at the top of the well: its turned shape may
+reach one or two rows above row 0, and stepping down makes room. With them the
+first turn of a new piece always works.
+
+Kick 8 exists for a piece that rests on something: a bar lying on the floor
+turns upright by stepping up one row. Without a price it would let a piece be
+kept alive for ever: up, turn back, fall, again. So it adds one to `resets`,
+the count of lock-delay restarts, and is not tried once that reaches
+`LOCK_RESETS` (15). See [Game rules](game-rules.md). On an empty floor 2% of
+turns are still refused, where 31% were before.
 
 ### When a two-column kick is allowed
 
@@ -87,12 +100,11 @@ and `top_row_piece_can_still_turn`.
 
 ## When a turn is refused
 
-- **Two rows above the well.** Only one row down is tried. A turned piece that
-  would reach two or more rows above row 0 does not turn. The code marks this
-  as a known shortcut: `shortcut: a single row down, so a shape poking 2+ rows
-  above row 0 still refuses; add more rows if that matters`.
-- **No kick moves the piece up.** A turned piece that would go below the floor
-  or into the stack beneath it turns only if a sideways kick fits.
-- **Kicks are not combined.** The row down is tried last and never together
-  with a sideways kick.
+- **One row up at most.** A turned piece that would go two rows below the
+  floor or into the stack does not turn unless a sideways kick fits. Two rows
+  up could carry a piece through a ledge one row thick.
+- **No resets left.** Once a piece has used its 15 lock resets, the row up is
+  no longer tried.
+- **Kicks are not combined.** A row down or up is never tried together with a
+  sideways kick.
 - **Sound only.** A refused turn pushes `Event::Blocked`, which plays a knock. Nothing is drawn.
