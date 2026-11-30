@@ -124,6 +124,12 @@ in the same frame.
 
 A new piece starts half a cell above its spawn row and drops into place.
 
+A new game arrives (`Fx::start`): its first piece drops in from `1.5` cells
+above (`START_SLIDE`), and the well comes up out of the background colour over
+`DAWN` (`0.15` s), under everything in it (`Fx::dawn`). Nothing waits on
+either. The piece and its landing outline are at their real position from the
+first frame, and keys are live.
+
 ### Hard drop
 
 | Effect | What is drawn | Lasts |

@@ -33,13 +33,13 @@ you change game logic, to know whether a test will catch a mistake.
 
 ## How the tests work
 
-There are 85 tests: 42 for the game in the `tests` module at the end of
-`src/main.rs`, 20 for the effects in the `tests` module at the end of
+There are 86 tests: 42 for the game in the `tests` module at the end of
+`src/main.rs`, 21 for the effects in the `tests` module at the end of
 `src/fx.rs`, 17 for the sound in the `tests` module at the end of
 `src/sound.rs`, 2 for the best score in `src/best.rs`, and 4 for the staging
 keys in `src/stage.rs`. Run them with `mise run test`, which is
 `cargo test --all-features`: plain `cargo test` leaves the staging keys out and
-runs 81, one of which, the song rotation, runs only without the feature (the staging build always plays the theme). With all features it is 84. They open no window and play no
+runs 82, one of which, the song rotation, runs only without the feature (the staging build always plays the theme). With all features it is 85. They open no window and play no
 sound. Each test builds a `Game`, sets
 fields by hand to create a situation, calls one function and checks the result.
 
@@ -150,6 +150,7 @@ tuning values. [Effects](effects.md) describes what they test.
 | `the_well_is_never_knocked_more_than_eight_units_and_the_gain_label_grows_with_the_rows` | The hardest pile of impacts moves the well 8 units at most. The gain label is 16 units for one row and 24 for five. |
 | `a_bigger_clear_is_a_bigger_event` | From 1 to 4 rows, each step gives more fragments and a harder knock. |
 | `effects_do_not_depend_on_the_frame_rate` | 0.1 s played in 3 steps and in 24 steps gives the same piece offset, shown score, knock, fragment count and fragment positions. |
+| `a_new_game_arrives_and_then_is_as_any_other` | `Fx::start` begins with the piece 1.5 cells up and the well fully covered. Half way through `DAWN` the cover is partial; after 0.4 s both are gone. `Fx::default` has neither. |
 | `the_drawn_piece_starts_where_it_was_and_catches_up` | After a move the drawn piece is one cell back. A kick is added to that. After 0.3 s the offset, the angle and the brightening are gone. |
 | `only_a_hard_drop_leaves_a_trail_and_knocks_the_well` | A piece that settled has no trail, fragments or knock. A hard drop has all three and a brighter flash, and counts both floor contacts. The next lock is an ordinary one again. |
 | `the_shown_score_counts_up_to_the_real_one_and_never_past_it` | The shown score starts at the old value, never goes down or past the real one, and reaches it. The gain label then goes away. |
@@ -174,7 +175,7 @@ check behaviour, not exact levels. [Sound](sound.md) describes what they test.
 | `each_count_of_rows_has_its_own_cue_and_ducks_the_theme_more` | 1 to 5 rows play `Clear1` to `Clear5`. One row leaves the theme alone. From two rows on, each count lowers it further; it comes back without dipping again, to exactly its own level. |
 | `a_level_up_plays_its_cue_and_holds_the_theme_down_longer_than_a_clear` | A level-up holds the theme down longer than a four-row clear does, and a clear with a level-up longer still. |
 | `a_pause_cuts_what_was_ringing_and_fades_the_theme_out_and_back` | A pause in the middle of a four-row clear stops every cue but the theme, plays `Pause` once, and takes the theme to silence in about `FADE_OUT` from where the clear had lowered it, without ever raising it. A long pause orders nothing more. A resume plays `Resume` once and brings the theme back in about `FADE_IN`, not held down by the clear the pause cut. |
-| `the_end_stops_the_theme_and_nothing_brings_it_back` | `GameOver` stops the theme and a level-up cue from the same lock, and plays its own cue. No later frame changes the theme's volume. |
+| `the_end_stops_the_theme_and_nothing_brings_it_back` | `GameOver` stops a level-up cue from the same lock and plays its own cue. The theme is not stopped at once: its volume falls on every frame and it stops `OVER_FADE` later. No later frame changes its volume. |
 | `a_new_game_silences_the_old_one_and_starts_the_theme_again` | `Desk::restart` first stops every cue, then loops the theme and plays `NewGame`. Nothing of the old game is left: no duck, no ending, no soft-drop loop. |
 | `the_title_screen_plays_the_title_theme_and_nothing_else` | `Desk::title` loops `Title` once and orders nothing more for 30 s. |
 | `a_game_started_from_the_title_fades_the_title_theme_out_under_the_game_theme` | From the title, `restart` does not stop `Title`, starts `Theme` and `NewGame`, and lowers `Title` steadily until it is stopped within `TITLE_FADE`. A later restart has no title left to fade. |

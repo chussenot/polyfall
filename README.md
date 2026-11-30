@@ -34,7 +34,7 @@ It exists for short breaks at a desk:
 
 | Title screen | Play |
 | :---: | :---: |
-| <img src="docs/assets/screens/title.png" width="280" alt="The title screen: POLYFALL in the three piece colours over pieces drifting down the well, the best score and the keys"> | <img src="docs/assets/screens/play.png" width="280" alt="A game in progress: a ragged stack, the falling piece with its landing outline, and the next two pieces in the side panel"> |
+| <img src="docs/assets/screens/title.png" width="280" alt="The title screen: the name under a mark of three tiles, over pieces drifting down the well, with the best score, what the three colours mean and the keys"> | <img src="docs/assets/screens/play.png" width="280" alt="A game in progress: a ragged stack, the falling piece with its landing outline, and the next two pieces in the side panel"> |
 | One key from launch to play, with its own opening theme. | Pieces of 3 to 5 cells, grown at random and coloured by size. |
 | **Four rows at once** | **Level up** |
 | <img src="docs/assets/screens/clear.png" width="280" alt="Four rows clearing: the cells break into fragments while the score counts up"> | <img src="docs/assets/screens/levelup.png" width="280" alt="The level number rising to 2, highlighted, after a clear"> |
