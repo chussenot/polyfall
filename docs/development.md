@@ -204,7 +204,7 @@ are in the module `src/fx.rs`, the sound and its tests in the module
 `src/sound.rs`. The assets are the sounds in `assets/` and the two font files
 in `assets/fonts`, all compiled into the binary, and there are no
 configuration files. [Components](architecture/components.md) maps the
-three main files. The small module `src/best.rs` reads and writes the best score, and
+three main files. The small module `src/best.rs` reads and writes the best score and the choice of less motion, and
 `src/title.rs` draws the title screen, `src/ui.rs` holds the type (labels,
 numbers and key caps) and `src/tile.rs` draws a cell.
 

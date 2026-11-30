@@ -33,7 +33,8 @@ pub struct Title {
 }
 
 impl Title {
-    pub fn tick(&mut self, dt: f32) {
+    /// With less motion (`still`) the pieces stand where they are and no new one comes in.
+    pub fn tick(&mut self, dt: f32, still: bool) {
         if self.t == 0.0 {
             // the screen opens with the well already in motion, not empty
             for _ in 0..6 {
@@ -41,6 +42,9 @@ impl Title {
             }
         }
         self.t += dt;
+        if still {
+            return;
+        }
         self.since_spawn += dt;
         if self.since_spawn >= SPAWN || self.drifts.is_empty() {
             self.since_spawn = 0.0;
@@ -66,7 +70,7 @@ impl Title {
         });
     }
 
-    pub fn draw(&self, best: u32, muted: bool, ty: &Type) {
+    pub fn draw(&self, best: u32, muted: bool, still: bool, ty: &Type) {
         set_camera(&Camera2D::from_display_rect(Rect::new(
             0.0,
             VIEW_H,
@@ -93,7 +97,8 @@ impl Title {
 
         // a band across the well holds the name, so no drifting piece is read through it
         let shown = ease_out((self.t / FADE_IN).min(1.0));
-        let (top, cx) = (BAND_Y + 12.0 * (1.0 - shown), well_w / 2.0);
+        let rise = if still { 0.0 } else { 12.0 };
+        let (top, cx) = (BAND_Y + rise * (1.0 - shown), well_w / 2.0);
         draw_rectangle(0.0, top, well_w, BAND_H, alpha(BG, 0.86 * shown));
         draw_rectangle(0.0, top, well_w, 1.0, alpha(LINE, shown));
         draw_rectangle(0.0, top + BAND_H - 1.0, well_w, 1.0, alpha(LINE, shown));
@@ -150,10 +155,14 @@ impl Title {
         let keys = [
             (Key::Name("Enter"), "play"),
             (Key::Name("M"), if muted { "sound on" } else { "mute" }),
+            (
+                Key::Name("F"),
+                if still { "full motion" } else { "less motion" },
+            ),
             (Key::Name("Esc"), "quit"),
         ];
         for (i, &(key, action)) in keys.iter().enumerate() {
-            ty.key_row(&[key], action, px, 581.0 + i as f32 * 25.0, 1.0);
+            ty.key_row(&[key], action, px, 556.0 + i as f32 * 25.0, 1.0);
         }
     }
 }

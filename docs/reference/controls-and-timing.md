@@ -33,6 +33,7 @@ The program reads ten keys. They cannot be remapped.
 | Enter, Space | On the title screen: start a game. | Title screen | `main` |
 | Esc | On the title screen: quit. During a pause or after the game ends: back to the title screen. | Title, paused or over | `main` |
 | M | Mute every sound, or bring it back. Sounds already playing are silenced too. | Always | `main`, `Speakers::toggle_mute` |
+| F | Less motion, or full motion again. Kept between runs. It changes what is drawn, never the rules or their timing: see [Effects](effects.md#less-motion). | Always | `main`, `Fx::set_still`, `best::save_still` |
 
 "Playing" means the game is neither over nor paused. `main` calls `update` only
 then, so a key pressed while the game is paused or over is not kept for later.

@@ -1,8 +1,9 @@
-//! The best score, kept between runs of the game in a one-line text file.
+//! What the game keeps between runs, each in a one-line text file of its own: the best score,
+//! and whether the player asked for less motion.
 //!
-//! One number and nothing else: no names, no table. A file that is missing or unreadable
-//! counts as no best yet, and a failure to write is reported and otherwise ignored. Keeping
-//! the score must never stop the game.
+//! One number and one word, nothing else: no names, no table, no settings file. A file that is
+//! missing or unreadable counts as no best yet, or as full motion, and a failure to write is
+//! reported and otherwise ignored. Keeping them must never stop the game.
 
 use std::path::{Path, PathBuf};
 
@@ -10,6 +11,16 @@ use std::path::{Path, PathBuf};
 /// `None` when the environment names no home, as in some sandboxes; the best is then kept
 /// only for the run.
 pub fn file() -> Option<PathBuf> {
+    Some(dir()?.join("best"))
+}
+
+/// Where the choice of less motion lives, beside the best score.
+pub fn motion_file() -> Option<PathBuf> {
+    Some(dir()?.join("motion"))
+}
+
+/// The game's own directory in the user's data directory.
+fn dir() -> Option<PathBuf> {
     let var = |name| {
         std::env::var_os(name)
             .filter(|v| !v.is_empty())
@@ -22,7 +33,7 @@ pub fn file() -> Option<PathBuf> {
     } else {
         var("XDG_DATA_HOME").or_else(|| var("HOME").map(|h| h.join(".local/share")))?
     };
-    Some(dir.join("polyfall").join("best"))
+    Some(dir.join("polyfall"))
 }
 
 /// The best score in `path`, or 0.
@@ -42,6 +53,27 @@ pub fn save(path: Option<&Path>, best: u32) {
     if let Err(e) = written {
         eprintln!(
             "polyfall: could not keep the best score in {}: {e}",
+            path.display()
+        );
+    }
+}
+
+/// Whether `path` says the player asked for less motion. Anything else is full motion.
+pub fn load_still(path: Option<&Path>) -> bool {
+    path.and_then(|p| std::fs::read_to_string(p).ok())
+        .is_some_and(|text| text.trim() == "less")
+}
+
+/// Keeps the choice of less motion (`still`) in `path`.
+pub fn save_still(path: Option<&Path>, still: bool) {
+    let Some(path) = path else { return };
+    let written = path
+        .parent()
+        .map_or(Ok(()), std::fs::create_dir_all)
+        .and_then(|()| std::fs::write(path, if still { "less\n" } else { "full\n" }));
+    if let Err(e) = written {
+        eprintln!(
+            "polyfall: could not keep the choice of motion in {}: {e}",
             path.display()
         );
     }
@@ -75,5 +107,19 @@ mod tests {
         assert_eq!(load(Some(&path)), 0);
         assert_eq!(load(None), 0);
         save(None, 5); // no file to keep it in: nothing happens
+    }
+
+    #[test]
+    fn the_choice_of_less_motion_is_kept_and_anything_else_is_full_motion() {
+        let path = scratch("motion").with_file_name("motion");
+        assert!(!load_still(Some(&path))); // nothing yet: full motion
+        save_still(Some(&path), true);
+        assert!(load_still(Some(&path)));
+        save_still(Some(&path), false);
+        assert!(!load_still(Some(&path)));
+        std::fs::write(&path, "sideways").unwrap();
+        assert!(!load_still(Some(&path)));
+        assert!(!load_still(None));
+        save_still(None, true); // nowhere to keep it: nothing happens
     }
 }

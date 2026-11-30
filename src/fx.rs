@@ -57,6 +57,8 @@ const HURRY: f32 = 4.0; // how many times faster a clear plays out once another 
 const INHERIT: f32 = 0.06; // seconds a new clear takes to absorb what an unfinished one left
 const RIPPLE: f32 = 0.5;
 const CLEAR_END: f32 = 0.6;
+const STILL_FLASH: f32 = 0.4; // with less motion, how white a cleared row's place turns
+const STILL_FADE: f32 = 0.25; // and in how many seconds that fades
 const MAX_SPARKS: usize = 320; // five rows at five fragments a cell is 300
 
 // --- side panel ---
@@ -298,6 +300,7 @@ pub struct Fx {
     levelled: f32,
     over: Option<f32>, // age of the end of the game
     begun: f32,        // seconds since the game began
+    still: bool,       // the player asked for less motion: nothing moves that need not
     rng: u32,          // own generator: effects must not disturb the sequence of pieces
 }
 
@@ -323,6 +326,7 @@ impl Default for Fx {
             levelled: NEVER,
             over: None,
             begun: NEVER,
+            still: false,
             rng: 0x9E37_79B9,
         }
     }
@@ -338,6 +342,18 @@ impl Fx {
             begun: 0.0,
             ..Fx::default()
         }
+    }
+
+    /// Less motion, for players who need it: the well is never knocked, the piece snaps to its
+    /// cell, nothing flies or slides, and the stack is where it really is at once after a
+    /// clear. Light that tells something (a touchdown, a lock, the warming) stays. The rules
+    /// never see this: it changes what is drawn, not what happens or when.
+    pub fn set_still(&mut self, still: bool) {
+        self.still = still;
+    }
+
+    pub fn still(&self) -> bool {
+        self.still
     }
 
     /// How much of the background still covers a new game's well, 1 to 0.
@@ -498,7 +514,7 @@ impl Fx {
     }
 
     fn spark(&mut self, from: Vec2, vel: Vec2, size: f32, life: f32, age: f32, color: u8) {
-        if self.sparks.len() < MAX_SPARKS && age < life {
+        if !self.still && self.sparks.len() < MAX_SPARKS && age < life {
             self.sparks.push(Spark {
                 from,
                 vel,
@@ -613,17 +629,20 @@ impl Fx {
 
     /// How far down the whole well is drawn, in view units: the knock of an impact, coming back.
     pub fn kick_px(&self) -> f32 {
+        if self.still {
+            return 0.0;
+        }
         self.kick * fade(self.kicked, KICK)
     }
 
     /// Offset of the drawn falling piece from its real cell in view units, its angle in radians
     /// and how much it is brightened (0..1).
     pub fn piece_pose(&self) -> (Vec2, f32, f32) {
-        (
-            self.slide * CELL,
-            self.spin,
-            0.22 * fade(self.turned, TURN_FLASH),
-        )
+        let flash = 0.22 * fade(self.turned, TURN_FLASH);
+        if self.still {
+            return (Vec2::ZERO, 0.0, flash);
+        }
+        (self.slide * CELL, self.spin, flash)
     }
 
     /// Where the locked cell at column `x`, row `y` is drawn, and how much it is brightened.
@@ -634,7 +653,10 @@ impl Fx {
             .lock
             .as_ref()
             .is_some_and(|l| l.cells.contains(&(x, y)));
-        let dy = self.clear.as_ref().map_or(0.0, |c| c.row_dy(y, fresh));
+        let dy = match &self.clear {
+            Some(c) if !self.still => c.row_dy(y, fresh),
+            _ => 0.0,
+        };
         let mut r = Rect::new(
             x as f32 * CELL + 1.0,
             y as f32 * CELL + 1.0 + dy,
@@ -645,6 +667,10 @@ impl Fx {
             return (r, 0.0);
         };
         if lock.cells.contains(&(x, y)) {
+            let flash = (0.22 + 0.45 * lock.power) * fade(lock.age, LOCK_FLASH);
+            if self.still {
+                return (r, flash);
+            }
             let squash = lock.squash();
             let floor = lock.floor + dy;
             r.y = floor - (floor - r.y) * (1.0 - squash);
@@ -655,7 +681,7 @@ impl Fx {
             let carry = lock.carry * CELL * (-SLIDE_RATE * lock.age).exp();
             r.x += carry.x;
             r.y += carry.y;
-            (r, (0.22 + 0.45 * lock.power) * fade(lock.age, LOCK_FLASH))
+            (r, flash)
         } else if lock.under.contains(&(x, y)) {
             (
                 r,
@@ -686,7 +712,11 @@ impl Fx {
             (
                 self.gain,
                 alpha(ACCENT, shown),
-                4.0 * ease_out(self.scored / 0.3),
+                if self.still {
+                    0.0
+                } else {
+                    4.0 * ease_out(self.scored / 0.3)
+                },
                 14 + 2 * self.gain_rows.clamp(1, 5) as u16,
             )
         })
@@ -721,6 +751,9 @@ impl Fx {
             // the whole well lifts for a moment
             let lift = 0.025 * n * fade(c.age, 0.3);
             draw_rectangle(0.0, 0.0, WELL_W, WELL_H, alpha(WHITE, lift));
+            if self.still {
+                return; // the lines below travel, and so do the level band and the trail
+            }
             // a line leaves the cleared rows upward and another downward
             let reach = (50.0 + 55.0 * n) * ease_out(c.age / RIPPLE);
             let a = (0.05 + 0.035 * n) * fade(c.age, RIPPLE);
@@ -736,7 +769,7 @@ impl Fx {
                 }
             }
         }
-        if self.levelled < LEVEL_SWEEP {
+        if !self.still && self.levelled < LEVEL_SWEEP {
             // a band in the level colour rises through the well
             let p = self.levelled / LEVEL_SWEEP;
             let y = WELL_H - (WELL_H + 60.0) * ease_in_out(p);
@@ -745,7 +778,7 @@ impl Fx {
                 draw_rectangle(0.0, y + 12.0 * k as f32, WELL_W, 12.0, alpha(ACCENT, a));
             }
         }
-        if let Some(t) = self.trail.as_ref().filter(|t| t.age < TRAIL) {
+        if let Some(t) = self.trail.as_ref().filter(|t| !self.still && t.age < TRAIL) {
             // a streak above each column of the piece, catching up with it
             let p = t.age / TRAIL;
             let peak = (0.10 + 0.24 * t.power) * (1.0 + 0.3 * self.energy) * (1.0 - p);
@@ -770,6 +803,15 @@ impl Fx {
     /// The cleared rows breaking up, drawn where they were, over the stack.
     pub fn draw_clear(&self) {
         let Some(c) = &self.clear else { return };
+        if self.still {
+            // the stack is already where it really is: a soft band of light where each row
+            // went, fading in place, says how many went without anything moving
+            let a = STILL_FLASH * fade(c.age, STILL_FADE);
+            for &row in &c.rows {
+                draw_rectangle(0.0, row as f32 * CELL, WELL_W, CELL, alpha(WHITE, a));
+            }
+            return;
+        }
         for (i, &row) in c.rows.iter().enumerate() {
             let y = row as f32 * CELL;
             for x in 0..COLS {
@@ -842,13 +884,16 @@ impl Fx {
             // a line of light along each edge that made contact, spreading as it fades
             let p = lock.age / 0.18;
             if p < 1.0 {
-                let spread = 5.0 * ease_out(p);
+                let spread = if self.still { 0.0 } else { 5.0 * ease_out(p) };
                 let a = (0.45 + 0.4 * lock.power) * (1.0 - p).powi(2);
                 for &(x, y) in &lock.contact {
                     let (x0, x1) = ((x - spread).max(0.0), (x + CELL + spread).min(WELL_W));
                     draw_rectangle(x0, y.min(WELL_H) - 2.0, x1 - x0, 2.0, alpha(WHITE, a));
                 }
             }
+        }
+        if self.still {
+            return; // the ring grows and the fragments fly
         }
         if let Some(t) = self.trail.as_ref().filter(|t| t.age < SHOCK) {
             // a ring the shape of the piece's bounds, leaving the landing spot
@@ -1301,6 +1346,46 @@ mod tests {
         fx.tick(0.3);
         let (slide, spin, flash) = fx.piece_pose();
         assert!(slide.length() < 0.01 && spin.abs() < 0.001 && flash == 0.0);
+    }
+
+    #[test]
+    fn with_less_motion_nothing_moves_that_need_not_and_the_light_stays() {
+        let empty: Grid = [[0; COLS]; ROWS];
+        let cells = vec![(3, BOTTOM as i32), (4, BOTTOM as i32)];
+        let mut fx = Fx::start();
+        fx.set_still(true);
+        // the first piece does not drop in; a move and a turn snap; a refused move does not lean
+        assert_eq!(fx.piece_pose().0, Vec2::ZERO);
+        fx.on(Event::Moved { dx: 1, dy: 0 });
+        fx.on(Event::Rotated { dx: 0, dy: 0 });
+        fx.on(Event::Blocked { dx: -1 });
+        let (slide, spin, flash) = fx.piece_pose();
+        assert_eq!((slide, spin), (Vec2::ZERO, 0.0));
+        assert!(flash > 0.0, "the turn still lights the piece");
+        // a hard drop: no knock, no fragments, no squash; the lock still lights its cells
+        fx.on(Event::HardDropped { rows: 12 });
+        fx.on(settled_lock(cells, empty));
+        assert_eq!(fx.kick_px(), 0.0);
+        assert!(fx.sparks.is_empty());
+        let (r, light) = fx.block(3, BOTTOM);
+        assert_eq!((r.y, r.h), (BOTTOM as f32 * CELL + 1.0, CELL - 2.0));
+        assert!(light > 0.0);
+        // a clear of four: the stack is true at once, nothing flies, the settle knock is not given
+        fx.on(clear_event(&[BOTTOM - 3, BOTTOM - 2, BOTTOM - 1, BOTTOM]));
+        for _ in 0..40 {
+            assert_eq!(fx.block(5, BOTTOM).0.y, BOTTOM as f32 * CELL + 1.0);
+            assert_eq!(fx.kick_px(), 0.0);
+            fx.tick(1.0 / 60.0);
+        }
+        assert!(fx.sparks.is_empty());
+        // the gain label fades in place
+        assert_eq!(fx.gain().map(|g| g.2), Some(0.0));
+        // and the same effects with full motion do move
+        let mut full = Fx::start();
+        full.on(Event::HardDropped { rows: 12 });
+        full.on(clear_event(&[BOTTOM - 3, BOTTOM - 2, BOTTOM - 1, BOTTOM]));
+        assert!(full.kick_px() > 0.0 && full.piece_pose().0 != Vec2::ZERO);
+        assert!(full.block(5, BOTTOM).0.y < BOTTOM as f32 * CELL + 1.0);
     }
 
     #[test]

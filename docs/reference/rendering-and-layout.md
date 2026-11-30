@@ -200,7 +200,8 @@ fits its slot.
 ### Key list
 
 Six rows, in this order: left and right `move`, up `rotate`, down `soft drop`,
-`Space` `hard drop`, `P` `pause`, `M` `mute`. R and Esc are not in the list.
+`Space` `hard drop`, `P` `pause`, `M` `mute`. R, Esc and F are not in the list.
+F, for less motion, is on the title screen and on the pause card.
 They appear only in the overlays.
 
 ### Key caps
@@ -281,6 +282,7 @@ It is drawn when the game is over or paused: a veil over the well, then a card.
 | --- | --- | --- |
 | 34 (baseline) | `GAME OVER`, capitals 14, `DIM` | `PAUSED`, capitals 14, `DIM` |
 | 78 (top of the caps) | | `P` `resume` |
+| 108 (top of the caps) | | `F` `less motion`, or `full motion` when it is on |
 | 94 (baseline) | The score, size 52, `TEXT` | |
 | 122 (baseline) | `NEW BEST` in `ACCENT` when the score passes the saved best; else `BEST <n>` in `FAINT`; nothing when there is no best yet | |
 | 150 (top of the caps) | `R` `new game`, `Esc` `title` | `R` `new game`, `Esc` `title` |

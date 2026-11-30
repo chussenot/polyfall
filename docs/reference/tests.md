@@ -33,13 +33,13 @@ you change game logic, to know whether a test will catch a mistake.
 
 ## How the tests work
 
-There are 86 tests: 42 for the game in the `tests` module at the end of
-`src/main.rs`, 21 for the effects in the `tests` module at the end of
+There are 88 tests: 42 for the game in the `tests` module at the end of
+`src/main.rs`, 22 for the effects in the `tests` module at the end of
 `src/fx.rs`, 17 for the sound in the `tests` module at the end of
-`src/sound.rs`, 2 for the best score in `src/best.rs`, and 4 for the staging
+`src/sound.rs`, 3 for what is kept between runs in `src/best.rs`, and 4 for the staging
 keys in `src/stage.rs`. Run them with `mise run test`, which is
 `cargo test --all-features`: plain `cargo test` leaves the staging keys out and
-runs 82, one of which, the song rotation, runs only without the feature (the staging build always plays the theme). With all features it is 85. They open no window and play no
+runs 84, one of which, the song rotation, runs only without the feature (the staging build always plays the theme). With all features it is 87. They open no window and play no
 sound. Each test builds a `Game`, sets
 fields by hand to create a situation, calls one function and checks the result.
 
@@ -78,6 +78,7 @@ cannot be tested this way.
 | Test | What it proves |
 | --- | --- |
 | `a_saved_best_is_read_back` | No file reads as 0. A saved best is read back, and a lower one written later replaces it. The directory is created. |
+| `the_choice_of_less_motion_is_kept_and_anything_else_is_full_motion` | Nothing saved reads as full motion; less motion saved reads back, then full; a file with any other word reads as full motion; no file to keep it in does nothing. |
 | `an_unreadable_file_counts_as_no_best` | A file that holds no number reads as 0, so does no file at all, and saving with no file does nothing. |
 
 ### Rotation
@@ -150,6 +151,7 @@ tuning values. [Effects](effects.md) describes what they test.
 | `the_well_is_never_knocked_more_than_eight_units_and_the_gain_label_grows_with_the_rows` | The hardest pile of impacts moves the well 8 units at most. The gain label is 16 units for one row and 24 for five. |
 | `a_bigger_clear_is_a_bigger_event` | From 1 to 4 rows, each step gives more fragments and a harder knock. |
 | `effects_do_not_depend_on_the_frame_rate` | 0.1 s played in 3 steps and in 24 steps gives the same piece offset, shown score, knock, fragment count and fragment positions. |
+| `with_less_motion_nothing_moves_that_need_not_and_the_light_stays` | With `set_still(true)`: the first piece does not drop in; a move, a turn and a refused move leave no offset or angle, but the turn still lights the piece; a hard drop gives no knock, no fragments and no squash, and its lock still lights its cells; after a four-row clear the stack is drawn in its true place on every frame and nothing flies; the gain label does not rise. The same events with full motion do move. |
 | `a_new_game_arrives_and_then_is_as_any_other` | `Fx::start` begins with the piece 1.5 cells up and the well fully covered. Half way through `DAWN` the cover is partial; after 0.4 s both are gone. `Fx::default` has neither. |
 | `the_drawn_piece_starts_where_it_was_and_catches_up` | After a move the drawn piece is one cell back. A kick is added to that. After 0.3 s the offset, the angle and the brightening are gone. |
 | `only_a_hard_drop_leaves_a_trail_and_knocks_the_well` | A piece that settled has no trail, fragments or knock. A hard drop has all three and a brighter flash, and counts both floor contacts. The next lock is an ordinary one again. |

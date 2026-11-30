@@ -236,7 +236,33 @@ R starts a new game at any moment of this sequence.
 | --- | --- |
 | Paused | `main` does not call `Fx::tick`. Every effect stops where it is and resumes with the game. The pause overlay appears at once. |
 | Over | `Fx::tick` keeps running, so the last effects finish and the ending plays. |
-| Restart | `main` replaces `Fx` with `Fx::default()` together with the `Game`. Nothing carries over. |
+| Restart | `main` replaces `Fx` with `Fx::start()` together with the `Game`. Nothing carries over but the choice of less motion, which `main` sets again every frame. |
+
+## Less motion
+
+F switches it on or off, at any time; `best::save_still` keeps the choice in
+a file beside the best score, and the staging build never keeps it. `main`
+passes it to `Fx::set_still` every frame, and to the title screen. Nothing in
+`Game` reads it, so it cannot change a rule or a timing.
+
+| Effect | Full motion | Less motion |
+| --- | --- | --- |
+| Knock of the well (`kick_px`) | Up to 8 units | None |
+| Drawn piece after a move, a turn or a refused key (`piece_pose`) | Catches up over about 50 ms; leans when refused | Where it really is; the turn still lights it |
+| First piece of a game | Drops in from 1.5 cells | Already in place |
+| Locking piece (`block`) | Squashes and carries its slide | In place; still lit |
+| Fragments, hard-drop trail, ring | Yes | None |
+| Rows above a clear | Come down over about 0.4 s | In their true place at once |
+| Cleared rows | Swept, lit white, broken up | A band of light where each row went: 40% white, fading in 0.25 s |
+| Lines from the cleared rows, level band through the well | Travel | None; the brief brightening of the well stays |
+| Contact line of a lock | Spreads as it fades | Fades in place |
+| Gain label, level number | Rise, slide | Fade in place |
+| Pause and end card | Rises 10 units as it fades in | Fades in place |
+| Title screen | Pieces drift down; the name rises | Pieces stand still; the name fades in place |
+
+Kept in both: the touchdown line, the warming of a resting piece, the light
+of a lock and of a turn, the dimming at the end. They are light, not motion,
+and they tell the player something.
 
 ## Tuning
 
