@@ -156,13 +156,20 @@ was, and the change is played out:
 
 | Step | From | What is drawn |
 | --- | --- | --- |
-| Sweep | `0` s | Two bright fronts leave the column where the piece closed the row and run to both walls at 120 cells per second. With several rows, the lowest goes first and each next row starts `0.012` s later. |
+| Count | `0` s | With two rows or more, every cell of every removed row is tinted a quarter white at once, fading over `TELL` (`0.08` s): how many rows went is seen before anything moves. |
+| Sweep | `0` s | Two bright fronts leave the column where the piece closed the row and run to both walls at 120 cells per second. With several rows, the lowest goes first and each next row starts `ROW_CLIMB` (`0.020` s) later: more than a frame a row, so the sweep is seen to climb. |
 | Light | When a front reaches a cell | The cell turns white for `0.05` s. |
 | Break-up | After the light | The cell shrinks away in `0.07` s and throws square fragments in its own colour. |
 | Seam | With the sweep | A thin line where the row was, fading over `0.32` s. |
-| Collapse | `0.17` s | The rows above come down to their real places in `0.15` s each. A row starts `0.008` s later for each row between it and the removed rows, up to 8. |
+| Collapse | `0.17` s, and `0.015` s more for each row after the first | The rows above come down to their real places in `0.15` s each. A row starts `0.008` s later for each row between it and the removed rows, up to 8. |
 | Pulse | `0` s | The floor of the well brightens, and one line leaves the removed rows upward and another downward, over `0.5` s. They are drawn under the blocks. |
 | Knock | `0` s | As for a hard drop. |
+| Settle | When the nearest rows arrive | With two rows or more, a second, small knock: 1.5 units for two rows, up to 3 for five. A one-row clear has none, and neither has a clear that another lock has hurried. |
+
+The stack is drawn where it really is within 0.45 s of any clear: 0.38 s for
+one row, 0.44 s for five, in the worst case. No knock moves the well by more
+than `MAX_KICK`, 8 units. The `+points` label is 16 units tall for one row and
+2 more for each row after it.
 
 The number of rows sets the strength:
 
