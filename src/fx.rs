@@ -6,7 +6,7 @@
 //! timing. Every effect is a function of its own age in seconds, so it looks the same at any
 //! frame rate.
 
-use crate::{Event, Grid, CELL, COLORS, H, W};
+use crate::{Event, Grid, ACCENT, CELL, COLORS, H, W};
 use macroquad::prelude::*;
 use std::f32::consts::FRAC_PI_2;
 
@@ -594,7 +594,7 @@ impl Fx {
 
     /// Colour laid over the score while it counts up, already faded.
     pub fn score_tint(&self) -> Color {
-        alpha(piece_color(self.gain_color), fade(self.scored, ROLL + 0.25))
+        alpha(ACCENT, fade(self.scored, ROLL + 0.25))
     }
 
     /// The "+points" label: its value, its colour already faded, and how far it has risen.
@@ -604,7 +604,7 @@ impl Fx {
                 ease_out(self.scored / 0.08) * (1.0 - ease_in_out((self.scored - 0.65) / 0.35));
             (
                 self.gain,
-                alpha(piece_color(self.gain_color), shown),
+                alpha(ACCENT, shown),
                 4.0 * ease_out(self.scored / 0.3),
             )
         })
@@ -660,7 +660,7 @@ impl Fx {
             let y = WELL_H - (WELL_H + 60.0) * ease_in_out(p);
             for k in 0..5 {
                 let a = 0.10 * (1.0 - k as f32 / 5.0) * (1.0 - p);
-                draw_rectangle(0.0, y + 12.0 * k as f32, WELL_W, 12.0, alpha(COLORS[1], a));
+                draw_rectangle(0.0, y + 12.0 * k as f32, WELL_W, 12.0, alpha(ACCENT, a));
             }
         }
         if let Some(t) = self.trail.as_ref().filter(|t| t.age < TRAIL) {

@@ -177,8 +177,8 @@ Fragments already thrown carry on in both cases.
 | Tint | The score is drawn in the colour of the piece that scored, fading to `TEXT`. | `0.70` s |
 | Gain | `+<points>` at the right end of the `SCORE` label line, in the same colour. | `1.0` s |
 | Level change | The old level number leaves upward while the new one comes in from below. | `0.22` s |
-| Level highlight | The new number in `COLORS[1]`, as described on [Rendering and layout](rendering-and-layout.md#level-highlight), with a line under it that widens and fades over `0.6` s. | `1.3` s |
-| Level band | A soft band in `COLORS[1]` rises through the well, under the blocks. | `0.6` s |
+| Level highlight | The new number in `ACCENT`, as described on [Rendering and layout](rendering-and-layout.md#level-highlight), with a line under it that widens and fades over `0.6` s. | `1.3` s |
+| Level band | A soft band in `ACCENT` rises through the well, under the blocks. | `0.6` s |
 
 ### Higher levels
 
