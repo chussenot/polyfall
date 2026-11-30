@@ -312,6 +312,7 @@ together.
 | On Windows the room is smaller: where blocks vary in length a pile can meet the theme anywhere, and the highest one then stops 0.1 dB short of full scale. | `quad-snd` |
 | A sound starts up to 93 ms late and is never closer than 93 ms to the one before it. | The mixer's block size. |
 | On Windows the mixer's blocks vary in length, so a loop can still end inside a block there. | `quad-snd` |
+| With two rows or more the stack now lands 0.07 to 0.11 s after the thud, which the clear cues still place for the old timing. | `audio/sfx.py`, `src/fx.rs` |
 | A row clear's thud is fixed at 0.27 s into its file. When a second piece locks during the clear, the stack lands sooner on screen than in the sound. | `audio/sfx.py` |
 | A pause cuts every cue. After a resume, an effect frozen in mid-animation continues without its sound. | `Desk::frame` |
 | In the theme's loudest bars, the quietest cues (`SoftDrop`, `MoveLeft`, `MoveRight`) are partly covered by the music. | `level` |

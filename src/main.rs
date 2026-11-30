@@ -647,10 +647,10 @@ impl Game {
     fn draw_panel(&self, fx: &Fx) {
         let px = W as f32 * CELL + 20.0;
         draw_text("SCORE", px, 34.0, 16.0, DIM);
-        if let Some((points, color, rise)) = fx.gain() {
+        if let Some((points, color, rise, size)) = fx.gain() {
             let gain = format!("+{points}");
-            let w = measure_text(&gain, None, 16, 1.0).width;
-            draw_text(&gain, px + 160.0 - w, 34.0 - rise, 16.0, color);
+            let w = measure_text(&gain, None, size, 1.0).width;
+            draw_text(&gain, px + 160.0 - w, 34.0 - rise, size as f32, color);
         }
         let score = fx.score(self.score).to_string();
         draw_text(&score, px, 74.0, 48.0, TEXT);

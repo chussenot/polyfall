@@ -1,6 +1,6 @@
 ---
 title: Tests
-description: What each of the 81 unit tests in src/main.rs, src/fx.rs, src/sound.rs, src/best.rs and src/stage.rs proves, and which behaviour has no test.
+description: What each of the 85 unit tests in src/main.rs, src/fx.rs, src/sound.rs, src/best.rs and src/stage.rs proves, and which behaviour has no test.
 source:
   - tests::random_pieces_spawn_inside_the_well
   - tests::landing_row_stops_on_the_stack_or_the_floor
@@ -33,13 +33,13 @@ you change game logic, to know whether a test will catch a mistake.
 
 ## How the tests work
 
-There are 81 tests: 42 for the game in the `tests` module at the end of
-`src/main.rs`, 16 for the effects in the `tests` module at the end of
+There are 85 tests: 42 for the game in the `tests` module at the end of
+`src/main.rs`, 20 for the effects in the `tests` module at the end of
 `src/fx.rs`, 17 for the sound in the `tests` module at the end of
 `src/sound.rs`, 2 for the best score in `src/best.rs`, and 4 for the staging
 keys in `src/stage.rs`. Run them with `mise run test`, which is
 `cargo test --all-features`: plain `cargo test` leaves the staging keys out and
-runs 77, one of which, the song rotation, runs only without the feature (the staging build always plays the theme). With all features it is 80. They open no window and play no
+runs 81, one of which, the song rotation, runs only without the feature (the staging build always plays the theme). With all features it is 84. They open no window and play no
 sound. Each test builds a `Game`, sets
 fields by hand to create a situation, calls one function and checks the result.
 
@@ -144,6 +144,10 @@ tuning values. [Effects](effects.md) describes what they test.
 | `irregular_frames_end_in_the_same_place` | 0.3 s with a hard drop, a three-row clear and a lock in the middle of it gives the same stack position, shown score, knock and fragment count in even 20 ms frames and in frames from 1 to 60 ms. |
 | `nothing_is_left_running_after_a_long_frame` | After one 5 s frame every effect has ended: no clear, lock, trail, fragment, offset, knock or label is left. |
 | `every_cleared_cell_breaks_up_exactly_once` | For 1 to 5 rows, each cell throws its fragments once, the count never passes `MAX_SPARKS`, and nothing is left afterwards. |
+| `a_clear_of_several_rows_climbs_row_by_row_and_one_row_is_as_quick_as_ever` | The lowest row's sweep leaves at once; each row above leaves `ROW_CLIMB` later; the collapse waits `COLLAPSE_WAIT` more per extra row. One row keeps its old timing. |
+| `the_stack_is_where_it_really_is_within_450_ms_of_any_clear` | For 1 to 5 rows, every row of the stack is drawn in its real place 0.45 s after the lock. |
+| `several_rows_land_with_a_knock_one_row_does_not_and_a_hurried_clear_skips_it` | Two to five rows knock the well when the stack lands, harder for more rows; one row does not; a clear hurried by another lock does not. |
+| `the_well_is_never_knocked_more_than_eight_units_and_the_gain_label_grows_with_the_rows` | The hardest pile of impacts moves the well 8 units at most. The gain label is 16 units for one row and 24 for five. |
 | `a_bigger_clear_is_a_bigger_event` | From 1 to 4 rows, each step gives more fragments and a harder knock. |
 | `effects_do_not_depend_on_the_frame_rate` | 0.1 s played in 3 steps and in 24 steps gives the same piece offset, shown score, knock, fragment count and fragment positions. |
 | `the_drawn_piece_starts_where_it_was_and_catches_up` | After a move the drawn piece is one cell back. A kick is added to that. After 0.3 s the offset, the angle and the brightening are gone. |

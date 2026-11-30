@@ -39,9 +39,14 @@ const GRAVITY: f32 = 900.0; // view units / s², on fragments only
 // --- row clear ---
 const SWEEP_SPEED: f32 = 120.0; // cells / s; wall to wall in 0.1 s
 const ROW_LAG: f32 = 0.012; // seconds between the sweeps of two rows cleared together
+const ROW_CLIMB: f32 = 0.020; // the same, when two rows or more go: over a frame a row, so the eye sees the sweep climb
+const TELL: f32 = 0.08; // seconds every cell of two rows or more stays tinted from the first frame: how many went
 const HOLD: f32 = 0.05; // seconds a cell stays lit before it breaks up
 const BURST: f32 = 0.07; // seconds a lit cell takes to shrink away
 const COLLAPSE_AT: f32 = 0.17; // seconds before the rows above start to come down
+const COLLAPSE_WAIT: f32 = 0.015; // more of that for each extra row: the collapse follows the last row to go
+const SETTLE: f32 = 0.5; // view units of knock per extra row when the stack lands: 1.5 for two rows, 3 for five
+const MAX_KICK: f32 = 8.0; // the most the well is ever knocked, in view units, whatever piles up
 const COLLAPSE_LAG: f32 = 0.008; // extra wait per row of distance from the cleared rows
 const COLLAPSE_LAG_ROWS: u8 = 8;
 const COLLAPSE: f32 = 0.15; // seconds one row takes to come down
@@ -158,6 +163,7 @@ struct Clear {
     lag: [u8; ROWS],        // per row of the grid as it is now: its distance above the cleared rows
     age: f32,
     hurried: Option<f32>, // its age when another piece locked, if one did before it finished
+    settled: bool,        // the knock of the stack landing has been given
     inherited: [f32; ROWS], // per row as `fall`: offset left by a clear this one replaced, <= 0
 }
 
@@ -199,6 +205,7 @@ impl Clear {
             lag,
             age: 0.0,
             hurried: None,
+            settled: false,
             inherited: [0.0; ROWS],
         }
     }
@@ -222,11 +229,30 @@ impl Clear {
         }
     }
 
+    /// Seconds between the sweeps of two rows. One row has nothing to climb.
+    fn row_lag(&self) -> f32 {
+        if self.rows.len() > 1 {
+            ROW_CLIMB
+        } else {
+            ROW_LAG
+        }
+    }
+
+    /// Seconds before the rows above start down: later for each extra row, so the collapse
+    /// follows the last row to go and does not run under it.
+    fn collapse_at(&self) -> f32 {
+        COLLAPSE_AT + COLLAPSE_WAIT * (self.rows.len() - 1) as f32
+    }
+
+    /// Seconds since the sweep of cleared row `i` set off; negative before it does. The lowest
+    /// row goes first.
+    fn swept(&self, i: usize) -> f32 {
+        self.clock() - (self.rows.len() - 1 - i) as f32 * self.row_lag()
+    }
+
     /// Seconds since the sweep reached column `x` of cleared row `i`; negative before it does.
     fn reached(&self, i: usize, x: usize) -> f32 {
-        // the lowest row goes first
-        let wait = (self.rows.len() - 1 - i) as f32 * ROW_LAG;
-        self.clock() - wait - (x as f32 + 0.5 - self.origin[i]).abs() / SWEEP_SPEED
+        self.swept(i) - (x as f32 + 0.5 - self.origin[i]).abs() / SWEEP_SPEED
     }
 
     /// How far above its real place a row of the current grid is drawn, in view units (<= 0).
@@ -237,8 +263,8 @@ impl Clear {
             return 0.0;
         }
         let wait = match self.hurried {
-            None => COLLAPSE_AT,
-            Some(at) => COLLAPSE_AT.min(at), // interrupted before the collapse: it starts now
+            None => self.collapse_at(),
+            Some(at) => self.collapse_at().min(at), // interrupted before the collapse: it starts now
         };
         let t = (self.clock() - wait - self.lag[row] as f32 * COLLAPSE_LAG) / COLLAPSE;
         let own = -(self.fall[row] as f32) * CELL * (1.0 - ease_in_out(t));
@@ -262,9 +288,9 @@ pub struct Fx {
     sparks: Vec<Spark>,
     kick: f32, // view units the well was knocked down by
     kicked: f32,
-    owed: f32, // points the shown score was behind by when the last gain arrived
-    gain: u32, // points of the last scoring lock, for the "+points" label
-    gain_color: u8,
+    owed: f32,        // points the shown score was behind by when the last gain arrived
+    gain: u32,        // points of the last scoring lock, for the "+points" label
+    gain_rows: usize, // rows that lock cleared: a bigger clear gets a bigger label
     scored: f32,
     levelled: f32,
     over: Option<f32>, // age of the end of the game
@@ -288,7 +314,7 @@ impl Default for Fx {
             kicked: NEVER,
             owed: 0.0,
             gain: 0,
-            gain_color: 1,
+            gain_rows: 1,
             scored: NEVER,
             levelled: NEVER,
             over: None,
@@ -436,13 +462,14 @@ impl Fx {
         if points > 0 {
             self.owed = self.owed * (1.0 - ease_out(self.scored / ROLL)) + points as f32;
             self.gain = points;
-            self.gain_color = color;
+            self.gain_rows = cleared.len();
             self.scored = 0.0;
         }
     }
 
     /// Knocks the well down by `amount` view units, unless a harder knock is still playing.
     fn knock(&mut self, amount: f32) {
+        let amount = amount.min(MAX_KICK);
         if amount > self.kick_px() {
             self.kick = amount;
             self.kicked = 0.0;
@@ -512,6 +539,18 @@ impl Fx {
         if let Some(mut clear) = self.clear.take() {
             clear.age += dt;
             self.burst(&mut clear);
+            // Two rows or more end on something: when the rows nearest the gap arrive, the well
+            // takes a small knock. Not if another piece has locked: that lock brought its own.
+            let late = clear.clock() - clear.collapse_at() - COLLAPSE;
+            if late >= 0.0 && !clear.settled && clear.hurried.is_none() && clear.rows.len() > 1 {
+                clear.settled = true;
+                // a long frame may bring this well after the landing: the knock is then as
+                // old as that, and one that would already be over is not given
+                let amount = 1.0 + SETTLE * (clear.rows.len() - 1) as f32;
+                if late < KICK && amount > self.kick_px() {
+                    (self.kick, self.kicked) = (amount, late);
+                }
+            }
             self.clear = (clear.age < CLEAR_END).then_some(clear);
         }
     }
@@ -616,8 +655,9 @@ impl Fx {
         alpha(ACCENT, fade(self.scored, ROLL + 0.25))
     }
 
-    /// The "+points" label: its value, its colour already faded, and how far it has risen.
-    pub fn gain(&self) -> Option<(u32, Color, f32)> {
+    /// The "+points" label: its value, its colour already faded, how far it has risen, and its
+    /// size: 16 for one row, 2 more for each row after it.
+    pub fn gain(&self) -> Option<(u32, Color, f32, u16)> {
         (self.scored < GAIN).then(|| {
             let shown =
                 ease_out(self.scored / 0.08) * (1.0 - ease_in_out((self.scored - 0.65) / 0.35));
@@ -625,6 +665,7 @@ impl Fx {
                 self.gain,
                 alpha(ACCENT, shown),
                 4.0 * ease_out(self.scored / 0.3),
+                14 + 2 * self.gain_rows.clamp(1, 5) as u16,
             )
         })
     }
@@ -714,7 +755,13 @@ impl Fx {
                 let t = c.reached(i, x);
                 // waiting for the sweep, then lit, then shrinking to nothing
                 let (color, scale) = if t < 0.0 {
-                    (base, 1.0)
+                    // before anything moves, two rows or more show at once how many they are
+                    let tell = if c.rows.len() > 1 {
+                        0.25 * fade(c.clock(), TELL)
+                    } else {
+                        0.0
+                    };
+                    (mix(base, WHITE, tell), 1.0)
                 } else if t < HOLD {
                     (mix(base, WHITE, 0.9 * ease_out(t / 0.03)), 1.0)
                 } else if t < HOLD + BURST {
@@ -727,7 +774,7 @@ impl Fx {
                 draw_rectangle(x as f32 * CELL + inset, y + inset, side, side, color);
             }
             // the two fronts of the sweep, leaving the column where the piece closed the row
-            let since = c.clock() - (c.rows.len() - 1 - i) as f32 * ROW_LAG;
+            let since = c.swept(i);
             if since < 0.0 {
                 continue;
             }
@@ -1054,12 +1101,13 @@ mod tests {
             let mut fx = Fx::default();
             fx.on(clear_event(&rows));
             let mut most = 0;
-            for _ in 0..40 {
+            for _ in 0..50 {
                 fx.tick(0.005);
                 most = most.max(fx.sparks.len());
                 assert!(fx.sparks.len() <= MAX_SPARKS);
             }
-            // by 0.2 s every cell has burst and no fragment has died yet
+            // by 0.25 s every cell has burst, even the last of five rows, and no fragment has
+            // died yet
             assert_eq!(most, n * COLS * per_cell);
             fx.tick(2.0);
             assert!(fx.sparks.is_empty() && fx.clear.is_none());
@@ -1078,6 +1126,93 @@ mod tests {
             assert!(fx.sparks.len() > last.0 && kick > last.1);
             last = (fx.sparks.len(), kick);
         }
+    }
+
+    #[test]
+    fn a_clear_of_several_rows_climbs_row_by_row_and_one_row_is_as_quick_as_ever() {
+        // the sweep of the top row sets off one climb later for each row under it
+        for n in 1..=5 {
+            let rows: Vec<usize> = (ROWS - n..ROWS).collect();
+            let c = Clear::new(rows, &[(0, BOTTOM as i32)], &[[1; COLS]; ROWS]);
+            let lag = if n == 1 {
+                0.0
+            } else {
+                ROW_CLIMB * (n - 1) as f32
+            };
+            assert!((c.swept(n - 1) - 0.0).abs() < 1e-6); // the lowest row leaves at once
+            assert!((c.swept(0) + lag).abs() < 1e-6, "{n} rows");
+            assert!((c.collapse_at() - COLLAPSE_AT - COLLAPSE_WAIT * (n - 1) as f32).abs() < 1e-6);
+        }
+        const { assert!(ROW_CLIMB > 1.0 / 60.0) }; // more than a frame: seen as a climb
+    }
+
+    #[test]
+    fn the_stack_is_where_it_really_is_within_450_ms_of_any_clear() {
+        for n in 1..=5 {
+            let rows: Vec<usize> = (ROWS - n..ROWS).collect();
+            let mut fx = Fx::default();
+            fx.on(clear_event(&rows));
+            for _ in 0..27 {
+                fx.tick(1.0 / 60.0); // 450 ms
+            }
+            let c = fx.clear.as_ref().unwrap();
+            for row in 0..ROWS {
+                assert_eq!(c.row_dy(row, false), 0.0, "{n} rows, row {row}");
+            }
+        }
+    }
+
+    #[test]
+    fn several_rows_land_with_a_knock_one_row_does_not_and_a_hurried_clear_skips_it() {
+        let knock_at_landing = |n: usize, lock_meanwhile: bool| {
+            let rows: Vec<usize> = (ROWS - n..ROWS).collect();
+            let mut fx = Fx::default();
+            fx.on(clear_event(&rows));
+            let land = COLLAPSE_AT + COLLAPSE_WAIT * (n - 1) as f32 + COLLAPSE;
+            fx.tick(land - 0.02);
+            if lock_meanwhile {
+                fx.on(Event::Locked {
+                    cells: vec![(0, 3)],
+                    color: 1,
+                    cleared: vec![],
+                    before: Box::new([[0; COLS]; ROWS]),
+                    points: 0,
+                });
+            }
+            let before = fx.kick_px();
+            fx.tick(0.03);
+            (fx.kick_px() > before, fx.kick_px())
+        };
+        assert!(!knock_at_landing(1, false).0);
+        let mut last = 0.0;
+        for n in 2..=5 {
+            let (knocked, amount) = knock_at_landing(n, false);
+            assert!(
+                knocked && amount > last && amount <= 1.0 + SETTLE * (n - 1) as f32,
+                "{n} rows"
+            );
+            last = amount;
+            assert!(!knock_at_landing(n, true).0, "{n} rows, hurried");
+        }
+    }
+
+    #[test]
+    fn the_well_is_never_knocked_more_than_eight_units_and_the_gain_label_grows_with_the_rows() {
+        let mut fx = Fx::default();
+        fx.on(Event::LevelUp { level: 30 }); // as lively as effects get
+        fx.on(Event::HardDropped { rows: 21 });
+        fx.on(clear_event(&[
+            ROWS - 5,
+            ROWS - 4,
+            ROWS - 3,
+            ROWS - 2,
+            BOTTOM,
+        ]));
+        assert!(fx.kick_px() <= MAX_KICK);
+        assert_eq!(fx.gain().unwrap().3, 24);
+        let mut fx = Fx::default();
+        fx.on(clear_event(&[BOTTOM]));
+        assert_eq!(fx.gain().unwrap().3, 16);
     }
 
     #[test]
