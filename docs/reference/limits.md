@@ -46,7 +46,7 @@ also lists the other limits of rotation.
 
 | Behaviour | Cause |
 | --- | --- |
-| Fall speed depends on the frame rate. At each downward step `fall` returns to `0.0` instead of keeping the time left over, and the piece moves at most one row per frame. The real time between two steps is the fall interval rounded up to a whole number of frames. The effect is largest for the short intervals, `0.04` s and `0.08` s. | `Game::update` |
+| A piece falls at most one row per frame. The time left over at each step is kept, so the pace is the same at 30, 60 and 144 frames a second; under 25 frames a second the soft drop, a row every `0.04` s, can no longer keep up. | `Game::gravity` |
 | A move or turn on the ground is noticed by comparing the piece before and after the keys of a frame. A move that cancels itself within one frame (Left and Right pressed together) does not restart the lock delay. | `Game::update` |
 
 ## Display

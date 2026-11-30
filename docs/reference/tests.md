@@ -1,6 +1,6 @@
 ---
 title: Tests
-description: What each of the 74 unit tests in src/main.rs, src/fx.rs, src/sound.rs, src/best.rs and src/stage.rs proves, and which behaviour has no test.
+description: What each of the 76 unit tests in src/main.rs, src/fx.rs, src/sound.rs, src/best.rs and src/stage.rs proves, and which behaviour has no test.
 source:
   - tests::random_pieces_spawn_inside_the_well
   - tests::landing_row_stops_on_the_stack_or_the_floor
@@ -33,13 +33,13 @@ you change game logic, to know whether a test will catch a mistake.
 
 ## How the tests work
 
-There are 74 tests: 37 for the game in the `tests` module at the end of
+There are 76 tests: 39 for the game in the `tests` module at the end of
 `src/main.rs`, 14 for the effects in the `tests` module at the end of
 `src/fx.rs`, 17 for the sound in the `tests` module at the end of
 `src/sound.rs`, 2 for the best score in `src/best.rs`, and 4 for the staging
 keys in `src/stage.rs`. Run them with `mise run test`, which is
 `cargo test --all-features`: plain `cargo test` leaves the staging keys out and
-runs 70, one of which, the song rotation, runs only without the feature (the staging build always plays the theme). With all features it is 73. They open no window and play no
+runs 72, one of which, the song rotation, runs only without the feature (the staging build always plays the theme). With all features it is 75. They open no window and play no
 sound. Each test builds a `Game`, sets
 fields by hand to create a situation, calls one function and checks the result.
 
@@ -112,7 +112,9 @@ cases.
 | `restart_only_when_over_or_paused` | `Game::can_restart` | False for a new game, true when paused, true when over. |
 | `held_key_repeats_after_a_delay` | `Game::repeats` | No repeat move before 0.17 s. One when the hold time passes 0.17 s. None between 0.18 s and 0.20 s. Three for one step from 0.0 s to 0.28 s. |
 | `idle_play_pauses_itself` | `Game::tick_idle` | 5 s without a key does not pause. A key restarts the count. 8 s without a key pauses. The count stays at zero during a pause. A game that is over is never paused. |
-| `update_lets_the_piece_fall_at_the_level_s_pace_and_faster_with_down_held` | `Game::update` | At 60 frames a second a piece falls a row every 0.6 s at level 0, every 0.35 s at level 5, and every three frames with Down held. |
+| `each_level_falls_twelve_percent_faster_until_the_pace_stops_at_level_16` | `fall_interval` | 0.6 s at level 0; each level 8 to 13% shorter than the last; 0.08 s from level 16 on; the soft drop is shorter still. |
+| `update_lets_the_piece_fall_at_the_level_s_pace_and_faster_with_down_held` | `Game::update` | At levels 0, 5, 12 and 16, and with Down held, 20 rows take 20 intervals to within 3%. |
+| `the_pace_of_falling_does_not_depend_on_the_frame_rate` | `Game::gravity` | 20 rows take the same time, within 5%, at 30, 60 and 144 frames a second: at level 0, at level 16 and with Down held. |
 | `update_moves_once_on_a_press_then_repeats_while_the_key_is_held` | `Game::update` | A press moves one column. Holding moves nothing before `REPEAT_DELAY`, then repeats, and stops at the wall. Both keys together move nothing. |
 | `update_turns_drops_and_does_nothing_when_nothing_is_asked` | `Game::update` | An empty input with no time changes nothing and pushes no event. Up turns the piece; Space locks it on its landing row. |
 | `update_holds_a_resting_piece_for_the_lock_delay_and_a_move_restarts_it` | `Game::update` | A resting piece is free until `LOCK_DELAY`; a step sideways restarts the delay; it then locks where it was moved to. |
@@ -196,7 +198,6 @@ prove that each stage leads where the sound bench assumes it does. See
 | `Speakers` | `Speakers::load` and `Speakers::obey`: that an order becomes a sound. This needs a sound card. |
 | What is heard | The files, their levels and the mix. No test listens. The sound bench checks them: `mise run sound-check` measures the files and the room in the mix, and `mise run sound-record` records the running game. Neither is part of `mise run test`. See [Sound](sound.md#checking-the-sound). |
 | `stage::keys` | That each function key calls its stage. The stages themselves are tested. |
-| Fall speed | The formula `(0.6 - 0.05 * level).max(0.08)` and the soft-drop value `0.04`. |
 | `Game::level` | Not checked directly. One test checks only that `LevelUp` is pushed when `lines` goes from 9 to 11. |
 | `Game::lock` | That `after` gets a new piece, and that the piece that ends the game stays in place. |
 | `Game::rotate` | A one-column kick, a two-column kick off the right wall, a refusal at the floor, and the refusal for a piece that would reach two rows above row 0. |

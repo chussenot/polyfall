@@ -112,7 +112,7 @@ one row. If it cannot move down, it locks.
 | Situation | Fall interval |
 | --- | --- |
 | Down is held (soft drop) | `0.04` s, at every level |
-| Otherwise | `(0.6 - 0.05 * level).max(0.08)` s. See [Level and speed](#level-and-speed). |
+| Otherwise | `fall_interval(level)`: `0.6 × 0.88^level` s, never under `0.08`. See [Level and speed](#level-and-speed). |
 
 Three details:
 
@@ -171,20 +171,27 @@ level does not multiply the points. A soft drop or a hard drop scores nothing.
 
 | `level()` | Shown as | Rows removed so far | Fall interval (s) |
 | --- | --- | --- | --- |
-| 0 | 1 | 0 | 0.60 |
-| 1 | 2 | 10 | 0.55 |
-| 2 | 3 | 20 | 0.50 |
-| 3 | 4 | 30 | 0.45 |
-| 4 | 5 | 40 | 0.40 |
-| 5 | 6 | 50 | 0.35 |
-| 6 | 7 | 60 | 0.30 |
-| 7 | 8 | 70 | 0.25 |
-| 8 | 9 | 80 | 0.20 |
-| 9 | 10 | 90 | 0.15 |
-| 10 | 11 | 100 | 0.10 |
-| 11 and above | 12 and above | 110 and above | 0.08 |
+| 0 | 1 | 0 | 0.600 |
+| 1 | 2 | 10 | 0.528 |
+| 2 | 3 | 20 | 0.465 |
+| 3 | 4 | 30 | 0.409 |
+| 4 | 5 | 40 | 0.360 |
+| 5 | 6 | 50 | 0.317 |
+| 6 | 7 | 60 | 0.279 |
+| 7 | 8 | 70 | 0.245 |
+| 8 | 9 | 80 | 0.216 |
+| 9 | 10 | 90 | 0.190 |
+| 10 | 11 | 100 | 0.167 |
+| 11 | 12 | 110 | 0.147 |
+| 12 | 13 | 120 | 0.129 |
+| 13 | 14 | 130 | 0.114 |
+| 14 | 15 | 140 | 0.100 |
+| 15 | 16 | 150 | 0.088 |
+| 16 and above | 17 and above | 160 and above | 0.080 |
 
-The level has no upper limit, but the fall interval stops at `0.08` s. The
+`fall_interval(level)` is `0.6 × 0.88^level`, never under `0.08` s: every level
+is 12% faster than the one before, with no sudden step. The level has no upper
+limit, but the fall interval stops at `0.08` s, at level 16. The
 soft-drop interval, `0.04` s, is shorter than that, so holding Down speeds the
 piece up at every level.
 

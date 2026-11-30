@@ -218,6 +218,7 @@ const REPEAT_DELAY: f32 = 0.17;
 const REPEAT_RATE: f32 = 0.05;
 const MAX_DT: f32 = 0.1; // the longest frame the game believes: a stalled window must not play 5 s at once
 const IDLE_PAUSE: f32 = 8.0; // seconds without a key before the game pauses itself
+const SOFT_INTERVAL: f32 = 0.04; // seconds a row with Down held
 const LOCK_DELAY: f32 = 0.5; // seconds a piece rests on something before it locks
 const LOCK_RESETS: u32 = 15; // moves or turns on the ground that restart LOCK_DELAY, per piece
 
@@ -497,12 +498,14 @@ impl Game {
         self.ground = 0.0;
         self.fall += dt;
         let interval = if soft {
-            0.04
+            SOFT_INTERVAL
         } else {
-            (0.6 - 0.05 * self.level() as f32).max(0.08)
+            fall_interval(self.level())
         };
         if self.fall >= interval {
-            self.fall = 0.0;
+            // The time left over is kept, so the pace is the same at any frame rate; but no
+            // more than one step's worth, or a switch to a faster pace would pay out a burst.
+            self.fall = (self.fall - interval).min(interval);
             self.descend(soft);
         }
     }
@@ -755,6 +758,13 @@ fn next_song(last: &mut Cue) -> Cue {
         others[rand::gen_range(0, others.len())]
     };
     *last
+}
+
+/// Seconds a piece takes to fall one row at `level` (counted from 0): 0.6 s, then 12% less
+/// with every level, so each level is as much faster than the last as the one before was.
+/// It stops at 0.08 s, at level 16: below that a piece cannot be steered.
+fn fall_interval(level: u32) -> f32 {
+    (0.6 * 0.88f32.powi(level as i32)).max(0.08)
 }
 
 /// What the window shows: the title screen, or a game.
@@ -1035,20 +1045,71 @@ mod tests {
     }
 
     #[test]
-    fn update_lets_the_piece_fall_at_the_level_s_pace_and_faster_with_down_held() {
-        let mut g = falling(15);
-        play(&mut g, Input::default(), 1.9); // level 0: a row every 0.6 s
-        assert_eq!(g.piece.y, H - 1 - 15 + 3);
-        g.lines = 50; // level 5: a row every 0.35 s
-        play(&mut g, Input::default(), 1.1);
-        assert_eq!(g.piece.y, H - 1 - 15 + 3 + 3);
-        let before = g.piece.y;
-        let soft = Input {
-            soft: true,
+    fn each_level_falls_twelve_percent_faster_until_the_pace_stops_at_level_16() {
+        assert_eq!(fall_interval(0), 0.6);
+        for level in 0..16 {
+            let ratio = fall_interval(level + 1) / fall_interval(level);
+            // the same step every time; the last one is cut short by the floor of 0.08 s
+            assert!(ratio > 0.87 && ratio < 0.92, "level {level}: {ratio}");
+        }
+        assert!(fall_interval(15) > 0.08);
+        for level in [16, 17, 30, 1000] {
+            assert_eq!(fall_interval(level), 0.08);
+        }
+        const { assert!(SOFT_INTERVAL < 0.08) }; // holding Down speeds a piece up at every level
+    }
+
+    /// Seconds a one-cell piece takes to fall 20 rows, at `fps` frames a second.
+    fn seconds_to_fall_20_rows(level: u32, soft: bool, fps: f32) -> f32 {
+        let mut g = falling(20);
+        g.lines = level * 10;
+        let input = Input {
+            soft,
             ..Input::default()
         };
-        play(&mut g, soft, 0.25); // a row every 0.04 s, rounded up to whole frames: every 3 frames
-        assert_eq!(g.piece.y, before + 5);
+        let mut frames = 0;
+        while g.piece.y < H - 1 {
+            g.update(input, 1.0 / fps);
+            frames += 1;
+        }
+        frames as f32 / fps
+    }
+
+    #[test]
+    fn update_lets_the_piece_fall_at_the_level_s_pace_and_faster_with_down_held() {
+        for (level, soft) in [
+            (0, false),
+            (5, false),
+            (12, false),
+            (16, false),
+            (0, true),
+            (16, true),
+        ] {
+            let pace = if soft {
+                SOFT_INTERVAL
+            } else {
+                fall_interval(level)
+            };
+            let took = seconds_to_fall_20_rows(level, soft, 60.0);
+            assert!(
+                (took / (20.0 * pace) - 1.0).abs() < 0.03,
+                "level {level}, Down {soft}: {took} s"
+            );
+        }
+    }
+
+    #[test]
+    fn the_pace_of_falling_does_not_depend_on_the_frame_rate() {
+        for (level, soft) in [(0, false), (16, false), (0, true)] {
+            let at_60 = seconds_to_fall_20_rows(level, soft, 60.0);
+            for fps in [30.0, 144.0] {
+                let took = seconds_to_fall_20_rows(level, soft, fps);
+                assert!(
+                    (took / at_60 - 1.0).abs() < 0.05,
+                    "level {level}, Down {soft}, {fps} fps: {took} s against {at_60} s"
+                );
+            }
+        }
     }
 
     #[test]
