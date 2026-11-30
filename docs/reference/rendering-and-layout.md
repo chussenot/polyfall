@@ -173,6 +173,7 @@ All colours are constants built with `Color::new(r, g, b, a)`.
 | `BG` | 0.063, 0.071, 0.098, 1.0 | Window background and overlays. |
 | `WELL` | 0.098, 0.106, 0.141, 1.0 | Background of the well and of the slots. |
 | `GUIDE` | 1.0, 1.0, 1.0, 0.025 | Tint on every second column. |
+| `RAIL` | 0.263, 0.278, 0.349, 1.0 | The right edge of the well, `RAIL_W` (2 units) wide. Without it an empty last column reads as part of the side panel, and a row that lacks only that column looks full. |
 | `TEXT` | 0.925, 0.933, 0.957, 1.0 | Numbers, key names, main overlay lines. |
 | `DIM` | 0.639, 0.663, 0.737, 1.0 | Labels, action names, outlines. |
 | `COLORS[0]` | 0.275, 0.439, 0.894, 1.0 | Pieces of 3 cells (cobalt). |

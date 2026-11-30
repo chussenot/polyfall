@@ -1,6 +1,6 @@
 ---
 title: Tests
-description: What each of the 76 unit tests in src/main.rs, src/fx.rs, src/sound.rs, src/best.rs and src/stage.rs proves, and which behaviour has no test.
+description: What each of the 77 unit tests in src/main.rs, src/fx.rs, src/sound.rs, src/best.rs and src/stage.rs proves, and which behaviour has no test.
 source:
   - tests::random_pieces_spawn_inside_the_well
   - tests::landing_row_stops_on_the_stack_or_the_floor
@@ -33,13 +33,13 @@ you change game logic, to know whether a test will catch a mistake.
 
 ## How the tests work
 
-There are 76 tests: 39 for the game in the `tests` module at the end of
+There are 77 tests: 40 for the game in the `tests` module at the end of
 `src/main.rs`, 14 for the effects in the `tests` module at the end of
 `src/fx.rs`, 17 for the sound in the `tests` module at the end of
 `src/sound.rs`, 2 for the best score in `src/best.rs`, and 4 for the staging
 keys in `src/stage.rs`. Run them with `mise run test`, which is
 `cargo test --all-features`: plain `cargo test` leaves the staging keys out and
-runs 72, one of which, the song rotation, runs only without the feature (the staging build always plays the theme). With all features it is 75. They open no window and play no
+runs 73, one of which, the song rotation, runs only without the feature (the staging build always plays the theme). With all features it is 76. They open no window and play no
 sound. Each test builds a `Game`, sets
 fields by hand to create a situation, calls one function and checks the result.
 
@@ -116,6 +116,7 @@ cases.
 | `update_lets_the_piece_fall_at_the_level_s_pace_and_faster_with_down_held` | `Game::update` | At levels 0, 5, 12 and 16, and with Down held, 20 rows take 20 intervals to within 3%. |
 | `the_pace_of_falling_does_not_depend_on_the_frame_rate` | `Game::gravity` | 20 rows take the same time, within 5%, at 30, 60 and 144 frames a second: at level 0, at level 16 and with Down held. |
 | `update_moves_once_on_a_press_then_repeats_while_the_key_is_held` | `Game::update` | A press moves one column. Holding moves nothing before `REPEAT_DELAY`, then repeats, and stops at the wall. Both keys together move nothing. |
+| `a_piece_reaches_both_walls_and_a_row_clears_only_when_all_twelve_columns_are_filled` | `Game::update`, `Game::lock` | A piece held to the right reaches the last column. Eleven filled columns clear nothing; the twelfth clears the row. |
 | `update_turns_drops_and_does_nothing_when_nothing_is_asked` | `Game::update` | An empty input with no time changes nothing and pushes no event. Up turns the piece; Space locks it on its landing row. |
 | `update_holds_a_resting_piece_for_the_lock_delay_and_a_move_restarts_it` | `Game::update` | A resting piece is free until `LOCK_DELAY`; a step sideways restarts the delay; it then locks where it was moved to. |
 | `a_stalled_frame_is_cut_short_so_a_resting_piece_does_not_lock_at_once` | `MAX_DT` | A frame of five seconds, cut to `MAX_DT` as `main` does, does not lock a resting piece. |

@@ -58,6 +58,7 @@ author of the game decides. The work packages are in the
 
 | Package | Deviation |
 | --- | --- |
+| 4, fix | Reported by the author in play: rows that lacked only the last column looked full. The palette of package 4 brought the well and the panel to a contrast of 1.09, so an empty last column read as part of the panel. The well now has an edge, `RAIL`, which the visual spec had listed and package 4 had left for later. |
 | 4 | The gain label and the score's tint also take the accent, as the visual spec lists them among events; they took the colour of the piece that scored. Text and background tokens are applied with the palette. Measured contrast against the well: outline 3.1, 5.1, 11.1; locked cells 3.4 or more. |
 | 3 | None. The pace now stops at level 16 (160 rows), where it stopped at level 11. |
 | 2 | The roadmap asked for each shape's share to stay within 1 point. It cannot: the commonest shape is the one most often drawn again. Measured: the corner of three goes from 22.4% to 18.6%, the bar of five from 0.59% to 0.69%; most to least is 27 to 1, was 38. Repeats of the last piece 11.2% to 2.5%; two alike on screen 30.0% to 7.4%. Accepted: the mix is still strongly uneven. |
