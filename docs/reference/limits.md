@@ -40,7 +40,7 @@ also lists the other limits of rotation.
 | Any held key stops the automatic pause, including keys the game does not use. | `main`, `Game::tick_idle` |
 | R does nothing during play. To start again in the middle of a game, the player pauses first. | `main`, `Game::can_restart` |
 | The key list in the side panel has no row for R. R is named only in the overlays. | `Game::draw_panel` |
-| No key quits the game. The loop in `main` has no exit; the player closes the window. | `main` |
+| Esc quits only from the title screen. During play the player pauses first, or closes the window; either way a new best score is kept. | `main` |
 
 ## Timing
 

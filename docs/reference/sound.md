@@ -249,7 +249,7 @@ group of cues meets the theme in 1081 ways and no more.
 | Case | Highest peak |
 | --- | --- |
 | The theme alone | -10.9 dBFS |
-| Everything that can start on one block, at the worst of its 1081 places in the theme | -1.5 dBFS |
+| Everything that can start on one block, at the worst of its places in any of the three songs | -1.0 dBFS |
 | Two locks within a second, the second while the first still rings, at the worst place | -2.4 dBFS |
 | Busy play made up at random, 12 times through the theme | -4.2 dBFS |
 | The highest sample in the bench's recordings of the game | -6.0 dBFS |
