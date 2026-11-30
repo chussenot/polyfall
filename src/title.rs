@@ -4,7 +4,10 @@
 //! It only draws. `main` reads the keys and owns the music; nothing here touches a game.
 
 use crate::fx::{alpha, ease_out};
-use crate::{random_piece, Piece, Rng, BG, CELL, COLORS, DIM, GUIDE, PANEL, TEXT, VIEW_H, W, WELL};
+use crate::{
+    random_piece, Piece, Rng, BG, CELL, COLORS, DIM, GUIDE, PANEL, RAIL, RAIL_W, TEXT, VIEW_H, W,
+    WELL,
+};
 use macroquad::prelude::*;
 
 const SPAWN: f32 = 0.9; // seconds between two drifting pieces
@@ -69,6 +72,7 @@ impl Title {
         clear_background(BG);
         let well_w = W as f32 * CELL;
         draw_rectangle(0.0, 0.0, well_w, VIEW_H, WELL);
+        draw_rectangle(well_w, 0.0, RAIL_W, VIEW_H, RAIL);
         for x in (0..W).step_by(2) {
             draw_rectangle(x as f32 * CELL, 0.0, CELL, VIEW_H, GUIDE);
         }

@@ -34,8 +34,12 @@ const COLORS: [Color; 3] = [
 /// colour on screen means one thing.
 const ACCENT: Color = Color::new(0.435, 0.839, 0.706, 1.0);
 const GUIDE: Color = Color::new(1.0, 1.0, 1.0, 0.025); // tint on every other column
-                                                       // The landing outline is the main aid in a game of shapes not seen before: nearly the full
-                                                       // colour of the piece, with a faint fill, so it is read at a glance and never taken for a piece.
+/// The edge of the well. Without it an empty last column reads as part of the side panel, and
+/// a row that lacks only that column looks full.
+const RAIL: Color = Color::new(0.263, 0.278, 0.349, 1.0);
+const RAIL_W: f32 = 2.0;
+// The landing outline is the main aid in a game of shapes not seen before: nearly the full
+// colour of the piece, with a faint fill, so it is read at a glance and never taken for a piece.
 const LANDING_LINE: f32 = 0.85;
 const LANDING_FILL: f32 = 0.10;
 const SETTLED: f32 = 0.10; // how far a locked cell's colour moves toward the well: the falling piece is the brightest thing in it
@@ -554,6 +558,7 @@ impl Game {
         for x in (1..W).step_by(2) {
             draw_rectangle(x as f32 * CELL, 0.0, CELL, H as f32 * CELL, GUIDE);
         }
+        draw_rectangle(W as f32 * CELL, 0.0, RAIL_W, H as f32 * CELL, RAIL);
         fx.draw_under();
         for (y, row) in self.grid.iter().enumerate() {
             for (x, &c) in row.iter().enumerate() {
@@ -1157,6 +1162,37 @@ mod tests {
         let both = Input::default();
         play(&mut g, both, 0.5);
         assert_eq!(g.piece.x, 0);
+    }
+
+    #[test]
+    fn a_piece_reaches_both_walls_and_a_row_clears_only_when_all_twelve_columns_are_filled() {
+        let right = Input {
+            pressed: 1,
+            held: 1,
+            ..Input::default()
+        };
+        let mut g = falling(15);
+        for _ in 0..20 {
+            g.update(right, 0.0);
+        }
+        assert_eq!(g.piece.x, W - 1); // the last column can be reached
+                                      // eleven columns are not a row
+        let mut g = falling(15);
+        for x in 0..W as usize - 1 {
+            g.grid[H as usize - 1][x] = 1;
+        }
+        g.piece.x = 3;
+        g.hard_drop();
+        assert_eq!(g.lines, 0);
+        // the twelfth makes it one
+        g.piece = Piece {
+            cells: vec![(0, 0)],
+            x: W - 1,
+            y: 0,
+            color: 1,
+        };
+        g.hard_drop();
+        assert_eq!(g.lines, 1);
     }
 
     #[test]
