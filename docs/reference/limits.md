@@ -77,5 +77,6 @@ also lists the other limits of rotation.
 code: a well of 12 by 22, pieces of 3 to 5 cells coloured by cell count, two
 upcoming pieces, a landing outline, a score of rows squared times 100, a level
 every 10 rows, pause on P, an automatic pause after 8 seconds, key repeat for
-Left and Right, R only when paused or over, M to mute, a theme and sound
-effects, one saved best score, and macroquad 0.4.
+Left and Right, R only when paused or over, M to mute, a title theme, three
+songs with the theme first, sound effects, one saved best score, and
+macroquad 0.4.
