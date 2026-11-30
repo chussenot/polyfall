@@ -19,6 +19,8 @@ source:
 
 # QA findings
 
+> **Status, 30 November 2026.** This page records the state of 28 November. D1 to D6 and D12 are fixed; D7 to D11 and D13 are still open. Each finding's current status and its evidence are in the [Phase 2 implementation audit](phase-2/IMPLEMENTATION_AUDIT.md#previous-qa-findings-re-checked), and the release checks in [QA and release readiness](phase-2/QA_RELEASE_READINESS.md).
+
 Stage A, investigation only: no source was changed. Every claim is marked
 **ran** (observed in the running game or in a command's output) or **code**
 (read in the source, not observed). Line numbers are those of commit `d98f628`.
