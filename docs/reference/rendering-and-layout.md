@@ -12,7 +12,11 @@ source:
   - WELL
   - COLORS
   - GUIDE
-  - LANDING_ALPHA
+  - LANDING_LINE
+  - LANDING_FILL
+  - SETTLED
+  - ACCENT
+  - settled
   - GLOW
   - GLOW_FADE
   - conf
@@ -108,7 +112,10 @@ motion.
 `Game::landing_y()` moves the falling piece straight down for as long as it
 fits and returns the row it reaches. Each cell of the piece is outlined at that
 position: a square of 26 units (`CELL - 4`), inset by 2, with a line 2 units
-thick, in the colour of the piece at alpha `LANDING_ALPHA` (`0.5`).
+thick, in the colour of the piece at alpha `LANDING_LINE` (`0.85`), over a
+fill at alpha `LANDING_FILL` (`0.10`). The outline is the main aid in a game of
+unfamiliar shapes: its contrast against the well is 3.1 for the darkest
+colour, where it was 2.1.
 
 The falling piece is drawn after the outline and covers it where they overlap.
 No outline is drawn when the piece is already on its landing row.
@@ -125,7 +132,7 @@ moves in the same frame as the key.
 | --- | --- | --- | --- | --- |
 | Label `SCORE` | 380 | 34 | 16 | `DIM` |
 | Score, as given by `Fx::score` | 380 | 74 | 48 | `TEXT`, plus `Fx::score_tint` |
-| Gain `+<points>`, for 1 s after scoring | right edge at 540 | 34 | 16 | Colour of the piece that scored |
+| Gain `+<points>`, for 1 s after scoring | right edge at 540 | 34 | 16 | `ACCENT` |
 | `BEST <n>`: the larger of the saved best and the score | 380 | 94 | 14 | `DIM` |
 | Label `LINES` | 380 | 112 | 16 | `DIM` |
 | Rows removed (`lines`) | 380 | 140 | 28 | `TEXT` |
@@ -163,17 +170,22 @@ All colours are constants built with `Color::new(r, g, b, a)`.
 
 | Constant | r, g, b, a | Used for |
 | --- | --- | --- |
-| `BG` | 0.07, 0.08, 0.11, 1.0 | Window background and overlays. |
-| `WELL` | 0.12, 0.13, 0.18, 1.0 | Background of the well and of the slots. |
+| `BG` | 0.063, 0.071, 0.098, 1.0 | Window background and overlays. |
+| `WELL` | 0.098, 0.106, 0.141, 1.0 | Background of the well and of the slots. |
 | `GUIDE` | 1.0, 1.0, 1.0, 0.025 | Tint on every second column. |
-| `TEXT` | 0.90, 0.91, 0.94, 1.0 | Numbers, key names, main overlay lines. |
-| `DIM` | 0.50, 0.53, 0.62, 1.0 | Labels, action names, outlines. |
-| `COLORS[0]` | 0.36, 0.52, 0.85, 1.0 | Pieces of 3 cells (blue). |
-| `COLORS[1]` | 0.88, 0.58, 0.36, 1.0 | Pieces of 4 cells (orange), and the level highlight. |
-| `COLORS[2]` | 0.92, 0.88, 0.70, 1.0 | Pieces of 5 cells (pale sand). |
+| `TEXT` | 0.925, 0.933, 0.957, 1.0 | Numbers, key names, main overlay lines. |
+| `DIM` | 0.639, 0.663, 0.737, 1.0 | Labels, action names, outlines. |
+| `COLORS[0]` | 0.275, 0.439, 0.894, 1.0 | Pieces of 3 cells (cobalt). |
+| `COLORS[1]` | 0.933, 0.518, 0.251, 1.0 | Pieces of 4 cells (ember). |
+| `COLORS[2]` | 0.965, 0.941, 0.863, 1.0 | Pieces of 5 cells (bone). |
+| `ACCENT` | 0.435, 0.839, 0.706, 1.0 | Events only: the level rising, points gained. Never a piece. |
+
+A locked cell is drawn in `settled(colour)`: its colour moved `SETTLED` (10%)
+of the way to `WELL`. The falling piece is then the brightest thing in the
+well.
 
 Effects add no colour of their own. They use the colour of the piece or cell
-concerned, `COLORS[1]` for the level, and white for light.
+concerned, `ACCENT` for the level and the score, and white for light.
 
 The colour of a piece tells its cell count, not its shape. The comment on
 `COLORS` says the three colours rise in lightness "so they also read without
@@ -212,10 +224,10 @@ It is drawn when the game is over or paused.
 
 ## Level highlight
 
-The level number is drawn a second time, over the first, in `COLORS[1]`. Its
+The level number is drawn a second time, over the first, in `ACCENT`. Its
 alpha is `((GLOW - t) / GLOW_FADE)` kept between 0 and 1, where `t` is
 `Fx::levelled()`, the seconds since the level last rose. With `GLOW` = `1.3` s
-and `GLOW_FADE` = `0.7` s, the number is fully orange for 0.6 s, then fades
+and `GLOW_FADE` = `0.7` s, the number is fully in the accent for 0.6 s, then fades
 back to `TEXT` over 0.7 s.
 
 The rest of the level change, and every other effect, is on

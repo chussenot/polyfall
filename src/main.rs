@@ -16,20 +16,40 @@ const CELL: f32 = 30.0;
 const PANEL: f32 = 200.0;
 const VIEW_W: f32 = W as f32 * CELL + PANEL;
 const VIEW_H: f32 = H as f32 * CELL;
-const TEXT: Color = Color::new(0.90, 0.91, 0.94, 1.0);
-const DIM: Color = Color::new(0.50, 0.53, 0.62, 1.0);
+// The colours of docs/game-studio/VISUAL_IDENTITY.md. Each has one job.
+const TEXT: Color = Color::new(0.925, 0.933, 0.957, 1.0); // numbers, key names
+const DIM: Color = Color::new(0.639, 0.663, 0.737, 1.0); // labels, actions
 const GLOW: f32 = 1.3; // seconds the level number stays highlighted
 const GLOW_FADE: f32 = 0.7; // the last part of GLOW, spent fading; before that the highlight is at full strength
-const BG: Color = Color::new(0.07, 0.08, 0.11, 1.0);
-const WELL: Color = Color::new(0.12, 0.13, 0.18, 1.0);
-// one colour per cell count (3, 4, 5): blue / orange / pale sand, rising in lightness so they also read without hue
+const BG: Color = Color::new(0.063, 0.071, 0.098, 1.0);
+const WELL: Color = Color::new(0.098, 0.106, 0.141, 1.0);
+// One colour per cell count (3, 4, 5): cobalt, ember, bone. They rise in lightness, so they
+// also read without hue, and stay apart for eyes that confuse red and green.
 const COLORS: [Color; 3] = [
-    Color::new(0.36, 0.52, 0.85, 1.0),
-    Color::new(0.88, 0.58, 0.36, 1.0),
-    Color::new(0.92, 0.88, 0.70, 1.0),
+    Color::new(0.275, 0.439, 0.894, 1.0),
+    Color::new(0.933, 0.518, 0.251, 1.0),
+    Color::new(0.965, 0.941, 0.863, 1.0),
 ];
+/// For events only: the level rising, points gained. Never the colour of a piece, so a
+/// colour on screen means one thing.
+const ACCENT: Color = Color::new(0.435, 0.839, 0.706, 1.0);
 const GUIDE: Color = Color::new(1.0, 1.0, 1.0, 0.025); // tint on every other column
-const LANDING_ALPHA: f32 = 0.5;
+                                                       // The landing outline is the main aid in a game of shapes not seen before: nearly the full
+                                                       // colour of the piece, with a faint fill, so it is read at a glance and never taken for a piece.
+const LANDING_LINE: f32 = 0.85;
+const LANDING_FILL: f32 = 0.10;
+const SETTLED: f32 = 0.10; // how far a locked cell's colour moves toward the well: the falling piece is the brightest thing in it
+
+/// The colour of a cell once it is part of the stack: a little duller than in the hand.
+fn settled(color: Color) -> Color {
+    let mix = |a: f32, b: f32| a + (b - a) * SETTLED;
+    Color::new(
+        mix(color.r, WELL.r),
+        mix(color.g, WELL.g),
+        mix(color.b, WELL.b),
+        1.0,
+    )
+}
 
 type Grid = [[u8; W as usize]; H as usize];
 
@@ -539,7 +559,7 @@ impl Game {
             for (x, &c) in row.iter().enumerate() {
                 if c != 0 {
                     let (r, flash) = fx.block(x, y);
-                    draw_rectangle(r.x, r.y, r.w, r.h, COLORS[c as usize - 1]);
+                    draw_rectangle(r.x, r.y, r.w, r.h, settled(COLORS[c as usize - 1]));
                     if flash > 0.0 {
                         draw_rectangle(r.x, r.y, r.w, r.h, alpha(WHITE, flash));
                     }
@@ -552,10 +572,11 @@ impl Game {
         // the outline follows the real piece, not the drawn one: it answers a key in the same frame
         let land = self.landing_y();
         if land != p.y {
-            let outline = alpha(color, LANDING_ALPHA);
+            let (line, fill) = (alpha(color, LANDING_LINE), alpha(color, LANDING_FILL));
             for &(cx, cy) in &p.cells {
                 let (x, y) = ((p.x + cx) as f32 * CELL, (land + cy) as f32 * CELL);
-                draw_rectangle_lines(x + 2.0, y + 2.0, CELL - 4.0, CELL - 4.0, 2.0, outline);
+                draw_rectangle(x + 2.0, y + 2.0, CELL - 4.0, CELL - 4.0, fill);
+                draw_rectangle_lines(x + 2.0, y + 2.0, CELL - 4.0, CELL - 4.0, 2.0, line);
             }
         }
         // drawn after the outline, so the piece covers it where they overlap
@@ -608,7 +629,7 @@ impl Game {
         }
         draw_text(&level, lx, ly, 28.0, alpha(TEXT, arrived));
         let glow = ((GLOW - since) / GLOW_FADE).clamp(0.0, 1.0);
-        draw_text(&level, lx, ly, 28.0, alpha(COLORS[1], glow * arrived));
+        draw_text(&level, lx, ly, 28.0, alpha(ACCENT, glow * arrived));
         // one line under the number, widening as it fades
         let pulse = since / 0.6;
         if pulse < 1.0 {
@@ -616,7 +637,7 @@ impl Game {
                 measure_text(&level, None, 28, 1.0).width,
                 14.0 * ease_out(pulse),
             );
-            let line = alpha(COLORS[1], 0.8 * (1.0 - pulse).powi(2));
+            let line = alpha(ACCENT, 0.8 * (1.0 - pulse).powi(2));
             draw_rectangle(lx - grow, 148.0, w + 2.0 * grow, 2.0, line);
         }
 
