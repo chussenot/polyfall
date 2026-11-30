@@ -36,9 +36,9 @@ def midi(name):
 # sits where the cue sheet says it should. Change a sound's character above; its level here.
 TRIM = {
     "move_left": 3.3, "move_right": 3.6, "rotate": -3.6, "blocked": -18.4,
-    "soft_drop": 7.6, "lock": -6.7, "hard_drop": -10.3, "clear_1": -2.4,
-    "clear_2": -4.6, "clear_3": -4.9, "clear_4": -11.0, "clear_5": -11.1,
-    "pause": -1.5, "resume": -1.1, "new_game": -2.8,
+    "soft_drop": 7.6, "touch": -22.8, "lock": -6.7, "hard_drop": -10.3,
+    "clear_1": -2.4, "clear_2": -4.6, "clear_3": -4.9, "clear_4": -11.0,
+    "clear_5": -11.1, "pause": -1.5, "resume": -1.1, "new_game": -2.8,
 }
 
 
@@ -171,6 +171,19 @@ def soft_drop():
     c.write()
 
 
+def touch():
+    """The piece comes to rest and is not locked yet: the lock's own knock, shorter and softer,
+    with no low body. It says arrived; the lock, half a second later, says set."""
+    c = Cue("touch", "touch", 0.06)
+    c.inst("tap", "synth gain=40 wave=noise filter=bp cutoff=1300 res=0.3 keytrack=0 "
+                  "attack=0.0004 decay=0.007 sustain=0 release=0.006")
+    c.inst("tok", "synth wave=triangle filter=lp cutoff=1200 keytrack=0 pitchenv=5 pitchtime=0.004 "
+                  "attack=0.0005 decay=0.018 sustain=0 release=0.012")
+    c.note(0, 0.03, "tok", "G4", 96)       # the lock's upper knock, without the G3 under it
+    c.note(0, 0.012, "tap", "C4", 92)
+    c.write()
+
+
 def lock():
     """The piece becomes part of the stack: a wooden 'tok' with a low body. Present on every
     piece, so it is short and never bright."""
@@ -275,6 +288,7 @@ if __name__ == "__main__":
     rotate()
     blocked()
     soft_drop()
+    touch()
     lock()
     hard_drop()
     for rows in range(1, 6):

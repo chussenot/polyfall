@@ -19,6 +19,10 @@ const WELL_H: f32 = H as f32 * CELL;
 const SLIDE_RATE: f32 = 38.0; // 1/s; the drawn piece closes 85% of the gap to its real cell in 50 ms
 const SPIN_RATE: f32 = 46.0; // 1/s; same for the angle left after a turn
 const SLIDE_MAX: f32 = 2.0; // cells; a long frame of key repeat must not leave a long streak
+const BUMP: f32 = 0.1; // cells a refused move leans toward what stopped it
+const BUMP_TURN: f32 = 0.12; // radians a refused turn leans into the turn
+const TOUCH: f32 = 0.15; // seconds the line under a piece that came to rest lasts
+const TOUCH_LIGHT: f32 = 0.5; // its brightness at the start; a lock's line starts at 0.45 to 0.85
 const TURN_FLASH: f32 = 0.09; // seconds the piece stays brightened after a turn
 const SPAWN_SLIDE: f32 = -0.5; // cells; a new piece drops in from half a cell above its spawn row
 
@@ -246,10 +250,11 @@ impl Clear {
 }
 
 pub struct Fx {
-    energy: f32,       // 0 at level 1, 1 from level 11 on; scales how lively effects are
-    slide: Vec2,       // drawn piece minus real piece, in cells; decays to zero
-    spin: f32,         // same for its angle, in radians
-    turned: f32,       // age of the last turn
+    energy: f32, // 0 at level 1, 1 from level 11 on; scales how lively effects are
+    touch: Option<(Vec<(i32, i32)>, f32)>, // the cells a piece came to rest on, and seconds since
+    slide: Vec2, // drawn piece minus real piece, in cells; decays to zero
+    spin: f32,   // same for its angle, in radians
+    turned: f32, // age of the last turn
     fell: Option<i32>, // rows of the hard drop whose lock is about to arrive
     lock: Option<Lock>,
     trail: Option<Trail>,
@@ -270,6 +275,7 @@ impl Default for Fx {
     fn default() -> Self {
         Fx {
             energy: 0.0,
+            touch: None,
             slide: Vec2::ZERO,
             spin: 0.0,
             turned: NEVER,
@@ -315,8 +321,14 @@ impl Fx {
                 self.levelled = 0.0;
             }
             Event::GameOver => self.over = Some(0.0),
-            // heard, not seen: `sound` answers these two
-            Event::Blocked | Event::SoftDropped => {}
+            // A refused key is answered where it was aimed: the piece leans a tenth of a cell
+            // toward what stopped it, or a few degrees into a refused turn, and comes back by
+            // the same catch-up as a move.
+            Event::Blocked { dx: 0 } => self.spin += BUMP_TURN,
+            Event::Blocked { dx } => self.slide.x += BUMP * dx as f32,
+            Event::Landed { cells } => self.touch = Some((cells, 0.0)),
+            // heard, not seen: `sound` answers it
+            Event::SoftDropped => {}
         }
     }
 
@@ -385,6 +397,7 @@ impl Fx {
         }
 
         let kept: Vec<(usize, usize)> = cells.iter().copied().filter_map(settle).collect();
+        self.touch = None; // the lock's own line takes over
         self.lock = Some(Lock {
             floor: kept.iter().map(|c| c.1 + 1).max().unwrap_or(0) as f32 * CELL,
             cells: kept,
@@ -465,6 +478,12 @@ impl Fx {
     pub fn tick(&mut self, dt: f32) {
         // higher levels move faster, so the piece must catch up faster to stay readable
         let quick = 1.0 + 0.5 * self.energy;
+        if let Some((_, age)) = &mut self.touch {
+            *age += dt;
+            if *age >= TOUCH {
+                self.touch = None;
+            }
+        }
         self.slide *= (-SLIDE_RATE * quick * dt).exp();
         self.spin *= (-SPIN_RATE * quick * dt).exp();
         for age in [
@@ -731,6 +750,15 @@ impl Fx {
 
     /// Light and fragments over everything else in the well.
     pub fn draw_over(&self) {
+        if let Some((cells, age)) = &self.touch {
+            // a touchdown: a thin line of light under each cell that came to rest, quieter and
+            // shorter than a lock's, because the piece has arrived but is not set
+            let a = TOUCH_LIGHT * (1.0 - age / TOUCH).powi(2);
+            for &(x, y) in cells {
+                let (x, y) = (x as f32 * CELL, ((y + 1) as f32 * CELL).min(WELL_H));
+                draw_rectangle(x + 1.0, y - 2.0, CELL - 2.0, 2.0, alpha(WHITE, a));
+            }
+        }
         if let Some(lock) = &self.lock {
             // a line of light along each edge that made contact, spreading as it fades
             let p = lock.age / 0.18;
@@ -810,6 +838,50 @@ mod tests {
             before: Box::new(before),
             points: 0,
         }
+    }
+
+    #[test]
+    fn a_refused_move_leans_toward_the_obstacle_and_comes_back() {
+        for dx in [-1, 1] {
+            let mut fx = Fx::default();
+            fx.on(Event::Blocked { dx });
+            let (slide, spin, _) = fx.piece_pose();
+            assert_eq!((slide.x, slide.y, spin), (3.0 * dx as f32, 0.0, 0.0));
+            fx.tick(0.1);
+            assert!(fx.piece_pose().0.x.abs() < 0.5);
+        }
+        // a refused turn leans into the turn instead, and comes back too
+        let mut fx = Fx::default();
+        fx.on(Event::Blocked { dx: 0 });
+        let (slide, spin, _) = fx.piece_pose();
+        assert_eq!((slide, spin), (Vec2::ZERO, BUMP_TURN));
+        fx.tick(0.2);
+        assert!(fx.piece_pose().1.abs() < 0.01);
+    }
+
+    #[test]
+    fn a_touchdown_lights_the_resting_cells_briefly_and_a_lock_takes_over() {
+        let mut fx = Fx::default();
+        fx.on(Event::Landed {
+            cells: vec![(3, 21), (4, 21)],
+        });
+        assert_eq!(fx.touch.as_ref().unwrap().0.len(), 2);
+        fx.tick(TOUCH - 0.01);
+        assert!(fx.touch.is_some());
+        fx.tick(0.02);
+        assert!(fx.touch.is_none());
+        // a lock that comes while the line still shows replaces it
+        fx.on(Event::Landed {
+            cells: vec![(3, 21)],
+        });
+        fx.on(Event::Locked {
+            cells: vec![(3, 21)],
+            color: 1,
+            cleared: vec![],
+            before: Box::new([[0; W as usize]; H as usize]),
+            points: 0,
+        });
+        assert!(fx.touch.is_none());
     }
 
     #[test]

@@ -58,6 +58,7 @@ author of the game decides. The work packages are in the
 
 | Package | Deviation |
 | --- | --- |
+| 5 | No squash on touchdown: 4% of a cell is about one unit, not seen. The touchdown line is brighter and longer than specified (0.5 for 150 ms, not 0.25 for 90 ms). The warming reaches 30% white, not 18%, and a line under the resting cells carries the same heat, because a bone piece has little white left to take on. The touch cue sits 2 dB under the bench's audibility floor, on purpose; nobody has heard it. |
 | 4, fix | Reported by the author in play: rows that lacked only the last column looked full. The palette of package 4 brought the well and the panel to a contrast of 1.09, so an empty last column read as part of the panel. The well now has an edge, `RAIL`, which the visual spec had listed and package 4 had left for later. |
 | 4 | The gain label and the score's tint also take the accent, as the visual spec lists them among events; they took the colour of the piece that scored. Text and background tokens are applied with the palette. Measured contrast against the well: outline 3.1, 5.1, 11.1; locked cells 3.4 or more. |
 | 3 | None. The pace now stops at level 16 (160 rows), where it stopped at level 11. |

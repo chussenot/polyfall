@@ -44,6 +44,7 @@ pub enum Cue {
     Rotate,
     Blocked,
     SoftDrop,
+    Touch,
     Lock,
     HardDrop,
     // glass: what the rules do
@@ -58,7 +59,7 @@ pub enum Cue {
 }
 
 impl Cue {
-    const ALL: [Cue; 21] = [
+    const ALL: [Cue; 22] = [
         Cue::Title,
         Cue::Theme,
         Cue::ThemeFrench,
@@ -70,6 +71,7 @@ impl Cue {
         Cue::Rotate,
         Cue::Blocked,
         Cue::SoftDrop,
+        Cue::Touch,
         Cue::Lock,
         Cue::HardDrop,
         Cue::Clear1,
@@ -106,6 +108,7 @@ impl Cue {
             Cue::Rotate => asset!("sfx/rotate.wav"),
             Cue::Blocked => asset!("sfx/blocked.wav"),
             Cue::SoftDrop => asset!("sfx/soft_drop.wav"),
+            Cue::Touch => asset!("sfx/touch.wav"),
             Cue::Lock => asset!("sfx/lock.wav"),
             Cue::HardDrop => asset!("sfx/hard_drop.wav"),
             Cue::Clear1 => asset!("sfx/clear_1.wav"),
@@ -137,6 +140,7 @@ fn level(cue: Cue) -> f32 {
         Cue::MoveRight => 0.32, // -10 dB
         Cue::Rotate => 0.40, //  -8 dB
         Cue::Blocked => 0.40, //  -8 dB: its tap carries it on small speakers
+        Cue::Touch => 0.27, // -11.4 dB: 6 dB under the lock it comes before; arrived, not set
         Cue::Lock => 0.53,  //  -5.5 dB
         Cue::HardDrop => 0.79, //  -2 dB, for the longest fall
         Cue::Clear1 => 0.35, //  -9 dB
@@ -315,7 +319,8 @@ impl Desk {
                 }
             }
             Event::Rotated { .. } => self.play(Cue::Rotate, 1.0),
-            Event::Blocked => self.play(Cue::Blocked, 1.0),
+            Event::Blocked { .. } => self.play(Cue::Blocked, 1.0),
+            Event::Landed { .. } => self.play(Cue::Touch, 1.0),
             Event::HardDropped { rows } => self.fell = Some(*rows),
             Event::Locked { cells, cleared, .. } => {
                 self.stop_run(); // the piece has landed
@@ -601,7 +606,14 @@ mod tests {
             (Event::Moved { dx: 1, dy: 0 }, Cue::MoveRight),
             (Event::Rotated { dx: 0, dy: 0 }, Cue::Rotate),
             (Event::Rotated { dx: 2, dy: 0 }, Cue::Rotate), // a kicked turn is still a turn
-            (Event::Blocked, Cue::Blocked),
+            (Event::Blocked { dx: 1 }, Cue::Blocked),
+            (Event::Blocked { dx: 0 }, Cue::Blocked),
+            (
+                Event::Landed {
+                    cells: vec![(0, H - 1)],
+                },
+                Cue::Touch,
+            ),
             (locked(4, 0), Cue::Lock),
         ] {
             d.on(&event);

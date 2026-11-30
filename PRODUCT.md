@@ -65,7 +65,7 @@ adapting to it. Random pieces are the identity of the game, not a side feature.
 - The running game and its unit tests in `src/`; reverse documentation in `docs/`.
 - One screenshot at `docs/assets/screenshot.png`.
 - Three music scores in `audio/`, with their arrangement spec, rendered to `assets/*.ogg` and played by the game.
-- Fifteen sound-effect scores in `audio/sfx/`, rendered to `assets/sfx/*.wav` and played by the game.
+- Sixteen sound-effect scores in `audio/sfx/`, rendered to `assets/sfx/*.wav` and played by the game.
   Their levels were set from measurements; nobody has tuned them by ear yet.
 - No logo, art or player feedback exist; none should be invented.
 
