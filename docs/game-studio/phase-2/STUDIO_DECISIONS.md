@@ -45,6 +45,12 @@ source:
 
 ## Decisions requiring the author
 
+The author approved the roadmap on 30 November with the default of each
+decision below: **Linux only** for 0.1.0, no counter-clockwise key until the
+playtest shows the need, **F** for reduced motion, a resizable window before
+release, the author runs the playtest before tagging, version 0.1.0, beads
+kept local.
+
 | # | Decision | Studio recommendation | Default if not answered |
 | --- | --- | --- | --- |
 | D1 | Which platforms does the first release claim? | Linux, Windows and macOS, each run once before tagging. If no Windows or Mac is available to run it, claim Linux only. | Linux only |

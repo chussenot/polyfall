@@ -28,7 +28,7 @@ its commands. `mise.toml` declares four tools:
 
 | Tool | Version | Used for |
 | --- | --- | --- |
-| `rust` | `latest` | Compiler, `cargo`, `rustfmt` and `clippy`. |
+| `rust` | `1.97.0` | Compiler, `cargo`, `rustfmt` and `clippy`. The same version is pinned in `rust-toolchain.toml`, which rustup reads too, so a build without mise uses it as well. |
 | `mr-boxington` | `latest` | Shared build cache. See [Shared build cache](#shared-build-cache). |
 | `watchexec` | `latest` | Restarts the game when a file changes (`dev` task). |
 | `pipx:mkdocs` | `1.6.1` | Builds this documentation. |
@@ -39,6 +39,17 @@ From the repository root, run once:
 mise trust     # allow mise to read mise.toml
 mise install   # install the four tools
 ```
+
+### Continuous integration
+
+`.github/workflows/check.yml` runs on every pull request and every push to
+`master`. On Linux it runs what `mise run check` runs (formatting, clippy with
+and without features, the tests with and without features, the documentation
+build) and `bench.py check`. On Windows and macOS it builds the release binary;
+it does not run it. A red check means the change must not be merged.
+
+To move to a newer Rust, change `rust-toolchain.toml` and the `rust` line of
+`mise.toml` together, in a commit of their own, after `mise run check` passes.
 
 ## Tasks
 

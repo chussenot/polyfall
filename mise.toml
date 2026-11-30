@@ -1,5 +1,5 @@
 [tools]
-rust = { version = "latest", mr_boxington = true }
+rust = { version = "1.97.0", mr_boxington = true } # keep equal to rust-toolchain.toml
 mr-boxington = "latest"
 watchexec = "latest"
 "pipx:mkdocs" = "1.6.1"

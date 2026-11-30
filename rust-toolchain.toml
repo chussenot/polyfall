@@ -1,0 +1,6 @@
+# The compiler every build uses: locally (rustup and mise read this file) and in CI.
+# Raise it on purpose, in its own commit, after `mise run check` passes on the new version.
+[toolchain]
+channel = "1.97.0"
+components = ["rustfmt", "clippy"]
+profile = "minimal"
