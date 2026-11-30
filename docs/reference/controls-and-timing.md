@@ -165,10 +165,13 @@ Every timer advances by `get_frame_time()`. There is no fixed time step.
 | `REPEAT_DELAY` | `0.17` s | Hold time before the first repeat move. | `Game::repeats` |
 | `REPEAT_RATE` | `0.05` s | Time between later repeat moves. | `Game::repeats` |
 | `IDLE_PAUSE` | `8.0` s | Play time without a key before the automatic pause. | `Game::tick_idle` |
-| literal `0.04` | s | Fall interval while Down is held. | `Game::update` |
-| literal `0.6` | s | Fall interval at `level()` 0. | `Game::update` |
-| literal `0.05` | s | Amount the fall interval shrinks per level. | `Game::update` |
-| literal `0.08` | s | Shortest fall interval without soft drop. | `Game::update` |
+| `SOFT_INTERVAL` | `0.04` s | Fall interval while Down is held. | `Game::gravity` |
+| literal `0.6` | s | Fall interval at `level()` 0. | `fall_interval` |
+| literal `0.88` | factor | The fall interval of a level, as a share of the level before. | `fall_interval` |
+| literal `0.08` | s | Shortest fall interval without soft drop, from level 16. | `fall_interval` |
+| `LOCK_DELAY` | `0.5` s | Time a resting piece stays free. | `Game::gravity` |
+| `LOCK_RESETS` | `15` | Moves, turns and steps up that restart `LOCK_DELAY`, per piece. | `Game::gravity`, `Game::rotate` |
+| `MAX_DT` | `0.1` s | Longest frame the game believes. | `main` |
 | `GLOW` | `1.3` s | Time the level number stays highlighted. | `Game::draw_panel` |
 | `GLOW_FADE` | `0.7` s | Last part of `GLOW`, during which the highlight fades. | `Game::draw_panel` |
 

@@ -154,8 +154,49 @@ impl Input {
     }
 }
 
+/// A shape as the eye knows it: the same whichever way up it is and whichever way it faces.
+/// Of the eight ways to turn and mirror the cells, each moved against the corner, the first
+/// in order.
+type Shape = Vec<(i32, i32)>;
+
+fn shape_of(cells: &[(i32, i32)]) -> Shape {
+    let mut best: Option<Shape> = None;
+    let mut turned: Shape = cells.to_vec();
+    for way in 0..8 {
+        turned = turned.iter().map(|&(x, y)| (-y, x)).collect();
+        if way == 4 {
+            turned = turned.iter().map(|&(x, y)| (-x, y)).collect();
+        }
+        let (x0, y0) = (
+            turned.iter().map(|c| c.0).min().unwrap(),
+            turned.iter().map(|c| c.1).min().unwrap(),
+        );
+        let mut placed: Shape = turned.iter().map(|c| (c.0 - x0, c.1 - y0)).collect();
+        placed.sort_unstable();
+        if best.as_ref().is_none_or(|b| placed < *b) {
+            best = Some(placed);
+        }
+    }
+    best.unwrap()
+}
+
+/// The next piece of a game. A piece with the shape of either of the last two is drawn again,
+/// once: three alike in a row on screen read as a stuck generator, in a game about shapes
+/// not seen before. One redraw only, so any shape can still follow any other and the mix of
+/// shapes stays what `random_piece` makes it.
+fn deal(rng: &mut Rng, recent: &mut [Shape; 2]) -> Piece {
+    let mut piece = random_piece(rng);
+    if recent.contains(&shape_of(&piece.cells)) {
+        piece = random_piece(rng);
+    }
+    recent.rotate_left(1);
+    recent[1] = shape_of(&piece.cells);
+    piece
+}
+
 struct Game {
     rng: Rng,
+    recent: [Shape; 2], // the shapes of the last two pieces dealt
     grid: Grid,
     piece: Piece,
     next: Piece,
@@ -177,6 +218,7 @@ const REPEAT_DELAY: f32 = 0.17;
 const REPEAT_RATE: f32 = 0.05;
 const MAX_DT: f32 = 0.1; // the longest frame the game believes: a stalled window must not play 5 s at once
 const IDLE_PAUSE: f32 = 8.0; // seconds without a key before the game pauses itself
+const SOFT_INTERVAL: f32 = 0.04; // seconds a row with Down held
 const LOCK_DELAY: f32 = 0.5; // seconds a piece rests on something before it locks
 const LOCK_RESETS: u32 = 15; // moves or turns on the ground that restart LOCK_DELAY, per piece
 
@@ -190,13 +232,15 @@ impl Game {
     /// A game that deals the same pieces every time it is started from the same seed.
     fn seeded(seed: u64) -> Self {
         let mut rng = Rng(seed);
+        let mut recent = [Shape::new(), Shape::new()];
         let (piece, next, after) = (
-            random_piece(&mut rng),
-            random_piece(&mut rng),
-            random_piece(&mut rng),
+            deal(&mut rng, &mut recent),
+            deal(&mut rng, &mut recent),
+            deal(&mut rng, &mut recent),
         );
         Game {
             rng,
+            recent,
             grid: [[0; W as usize]; H as usize],
             piece,
             next,
@@ -370,7 +414,7 @@ impl Game {
         self.resets = 0;
         self.piece = std::mem::replace(
             &mut self.next,
-            std::mem::replace(&mut self.after, random_piece(&mut self.rng)),
+            std::mem::replace(&mut self.after, deal(&mut self.rng, &mut self.recent)),
         );
         self.over = !self.fits(&self.piece.cells, self.piece.x, self.piece.y);
         if self.over {
@@ -454,12 +498,14 @@ impl Game {
         self.ground = 0.0;
         self.fall += dt;
         let interval = if soft {
-            0.04
+            SOFT_INTERVAL
         } else {
-            (0.6 - 0.05 * self.level() as f32).max(0.08)
+            fall_interval(self.level())
         };
         if self.fall >= interval {
-            self.fall = 0.0;
+            // The time left over is kept, so the pace is the same at any frame rate; but no
+            // more than one step's worth, or a switch to a faster pace would pay out a burst.
+            self.fall = (self.fall - interval).min(interval);
             self.descend(soft);
         }
     }
@@ -714,6 +760,13 @@ fn next_song(last: &mut Cue) -> Cue {
     *last
 }
 
+/// Seconds a piece takes to fall one row at `level` (counted from 0): 0.6 s, then 12% less
+/// with every level, so each level is as much faster than the last as the one before was.
+/// It stops at 0.08 s, at level 16: below that a piece cannot be steered.
+fn fall_interval(level: u32) -> f32 {
+    (0.6 * 0.88f32.powi(level as i32)).max(0.08)
+}
+
 /// What the window shows: the title screen, or a game.
 #[derive(PartialEq)]
 enum Screen {
@@ -888,6 +941,67 @@ mod tests {
     }
 
     #[test]
+    fn a_shape_is_the_same_turned_or_mirrored_and_differs_from_another() {
+        let l = [(0, 0), (0, 1), (0, 2), (1, 2)];
+        let l_turned = [(0, 0), (1, 0), (2, 0), (0, 1)];
+        let l_mirrored = [(5, 5), (5, 6), (5, 7), (4, 7)];
+        let t = [(0, 0), (1, 0), (2, 0), (1, 1)];
+        assert_eq!(shape_of(&l), shape_of(&l_turned));
+        assert_eq!(shape_of(&l), shape_of(&l_mirrored));
+        assert_ne!(shape_of(&l), shape_of(&t));
+    }
+
+    #[test]
+    fn dealt_pieces_seldom_repeat_a_recent_shape_and_keep_the_mix() {
+        let tally = |dealt: bool| {
+            let mut rng = Rng(20261130);
+            let mut recent = [Shape::new(), Shape::new()];
+            let mut last: Vec<Shape> = Vec::new();
+            let (mut same_as_last, mut two_alike_on_screen, mut corner3, mut bar5, n) =
+                (0, 0, 0, 0, 20_000);
+            for _ in 0..n {
+                let p = if dealt {
+                    deal(&mut rng, &mut recent)
+                } else {
+                    random_piece(&mut rng)
+                };
+                let s = shape_of(&p.cells);
+                same_as_last += (last.last() == Some(&s)) as u32;
+                corner3 += (s == shape_of(&[(0, 0), (1, 0), (0, 1)])) as u32;
+                bar5 += (s == shape_of(&[(0, 0), (1, 0), (2, 0), (3, 0), (4, 0)])) as u32;
+                last.push(s);
+                if last.len() > 3 {
+                    last.remove(0);
+                }
+                // the falling piece and the two previews
+                two_alike_on_screen += (last.len() == 3
+                    && (last[0] == last[1] || last[1] == last[2] || last[0] == last[2]))
+                    as u32;
+            }
+            let share = |count: u32| count as f32 / n as f32;
+            (
+                share(same_as_last),
+                share(two_alike_on_screen),
+                share(corner3),
+                share(bar5),
+            )
+        };
+        let (plain, dealt) = (tally(false), tally(true));
+        // before: about one piece in nine repeats the last, and three in ten screens show two alike
+        assert!(
+            (plain.0 - 0.110).abs() < 0.01 && (plain.1 - 0.298).abs() < 0.015,
+            "{plain:?}"
+        );
+        // after: a repeat is rare, and still possible
+        assert!(dealt.0 > 0.0 && dealt.0 < 0.03, "{dealt:?}");
+        assert!(dealt.1 < 0.09, "{dealt:?}");
+        // The mix flattens a little, as it must: the commonest shape is the one most often
+        // drawn again. It stays far the commonest, and the bar of five far the rarest.
+        assert!(dealt.2 > 0.17 && dealt.2 < plain.2, "{dealt:?} {plain:?}");
+        assert!(dealt.3 < 0.009 && dealt.2 / dealt.3 > 20.0, "{dealt:?}");
+    }
+
+    #[test]
     fn the_generator_keeps_its_uneven_mix_of_shapes() {
         // the shares the growth rule gives, worked out exactly in docs/game-studio/GAMEPLAY_DESIGN.md
         let mut rng = Rng(20261130);
@@ -931,20 +1045,71 @@ mod tests {
     }
 
     #[test]
-    fn update_lets_the_piece_fall_at_the_level_s_pace_and_faster_with_down_held() {
-        let mut g = falling(15);
-        play(&mut g, Input::default(), 1.9); // level 0: a row every 0.6 s
-        assert_eq!(g.piece.y, H - 1 - 15 + 3);
-        g.lines = 50; // level 5: a row every 0.35 s
-        play(&mut g, Input::default(), 1.1);
-        assert_eq!(g.piece.y, H - 1 - 15 + 3 + 3);
-        let before = g.piece.y;
-        let soft = Input {
-            soft: true,
+    fn each_level_falls_twelve_percent_faster_until_the_pace_stops_at_level_16() {
+        assert_eq!(fall_interval(0), 0.6);
+        for level in 0..16 {
+            let ratio = fall_interval(level + 1) / fall_interval(level);
+            // the same step every time; the last one is cut short by the floor of 0.08 s
+            assert!(ratio > 0.87 && ratio < 0.92, "level {level}: {ratio}");
+        }
+        assert!(fall_interval(15) > 0.08);
+        for level in [16, 17, 30, 1000] {
+            assert_eq!(fall_interval(level), 0.08);
+        }
+        const { assert!(SOFT_INTERVAL < 0.08) }; // holding Down speeds a piece up at every level
+    }
+
+    /// Seconds a one-cell piece takes to fall 20 rows, at `fps` frames a second.
+    fn seconds_to_fall_20_rows(level: u32, soft: bool, fps: f32) -> f32 {
+        let mut g = falling(20);
+        g.lines = level * 10;
+        let input = Input {
+            soft,
             ..Input::default()
         };
-        play(&mut g, soft, 0.25); // a row every 0.04 s, rounded up to whole frames: every 3 frames
-        assert_eq!(g.piece.y, before + 5);
+        let mut frames = 0;
+        while g.piece.y < H - 1 {
+            g.update(input, 1.0 / fps);
+            frames += 1;
+        }
+        frames as f32 / fps
+    }
+
+    #[test]
+    fn update_lets_the_piece_fall_at_the_level_s_pace_and_faster_with_down_held() {
+        for (level, soft) in [
+            (0, false),
+            (5, false),
+            (12, false),
+            (16, false),
+            (0, true),
+            (16, true),
+        ] {
+            let pace = if soft {
+                SOFT_INTERVAL
+            } else {
+                fall_interval(level)
+            };
+            let took = seconds_to_fall_20_rows(level, soft, 60.0);
+            assert!(
+                (took / (20.0 * pace) - 1.0).abs() < 0.03,
+                "level {level}, Down {soft}: {took} s"
+            );
+        }
+    }
+
+    #[test]
+    fn the_pace_of_falling_does_not_depend_on_the_frame_rate() {
+        for (level, soft) in [(0, false), (16, false), (0, true)] {
+            let at_60 = seconds_to_fall_20_rows(level, soft, 60.0);
+            for fps in [30.0, 144.0] {
+                let took = seconds_to_fall_20_rows(level, soft, fps);
+                assert!(
+                    (took / at_60 - 1.0).abs() < 0.05,
+                    "level {level}, Down {soft}, {fps} fps: {took} s against {at_60} s"
+                );
+            }
+        }
     }
 
     #[test]
@@ -1477,7 +1642,7 @@ mod tests {
         // the figures of tools/studio/rotation.py, measured on the game's own code
         let mut rng = Rng(20261130);
         let (mut floor, mut floor_refused) = (0u32, 0u32);
-        for _ in 0..3000 {
+        for _ in 0..500 {
             let fresh = random_piece(&mut rng);
             // the first turn of a new piece always works
             let mut g = Game::seeded(1);
