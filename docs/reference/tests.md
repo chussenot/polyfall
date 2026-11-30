@@ -1,6 +1,6 @@
 ---
 title: Tests
-description: What each of the 60 unit tests in src/main.rs, src/fx.rs, src/sound.rs, src/best.rs and src/stage.rs proves, and which behaviour has no test.
+description: What each of the 67 unit tests in src/main.rs, src/fx.rs, src/sound.rs, src/best.rs and src/stage.rs proves, and which behaviour has no test.
 source:
   - tests::random_pieces_spawn_inside_the_well
   - tests::landing_row_stops_on_the_stack_or_the_floor
@@ -33,17 +33,19 @@ you change game logic, to know whether a test will catch a mistake.
 
 ## How the tests work
 
-There are 60 tests: 23 for the game in the `tests` module at the end of
+There are 67 tests: 30 for the game in the `tests` module at the end of
 `src/main.rs`, 14 for the effects in the `tests` module at the end of
 `src/fx.rs`, 17 for the sound in the `tests` module at the end of
 `src/sound.rs`, 2 for the best score in `src/best.rs`, and 4 for the staging
 keys in `src/stage.rs`. Run them with `mise run test`, which is
 `cargo test --all-features`: plain `cargo test` leaves the staging keys out and
-runs 56, one of which, the song rotation, runs only without the feature (the staging build always plays the theme). With all features it is 59. They open no window and play no
+runs 63, one of which, the song rotation, runs only without the feature (the staging build always plays the theme). With all features it is 66. They open no window and play no
 sound. Each test builds a `Game`, sets
 fields by hand to create a situation, calls one function and checks the result.
 
-Functions that read the keyboard or draw cannot be tested this way.
+`Game::update` takes its input and its frame time as arguments, so the tests
+drive it as `main` does. Functions that read the keyboard themselves or draw
+cannot be tested this way.
 [Development](../development.md#tests-run-without-a-window) explains the rule.
 
 ## What each test proves
@@ -105,6 +107,13 @@ cases.
 | `restart_only_when_over_or_paused` | `Game::can_restart` | False for a new game, true when paused, true when over. |
 | `held_key_repeats_after_a_delay` | `Game::repeats` | No repeat move before 0.17 s. One when the hold time passes 0.17 s. None between 0.18 s and 0.20 s. Three for one step from 0.0 s to 0.28 s. |
 | `idle_play_pauses_itself` | `Game::tick_idle` | 5 s without a key does not pause. A key restarts the count. 8 s without a key pauses. The count stays at zero during a pause. A game that is over is never paused. |
+| `update_lets_the_piece_fall_at_the_level_s_pace_and_faster_with_down_held` | `Game::update` | At 60 frames a second a piece falls a row every 0.6 s at level 0, every 0.35 s at level 5, and every three frames with Down held. |
+| `update_moves_once_on_a_press_then_repeats_while_the_key_is_held` | `Game::update` | A press moves one column. Holding moves nothing before `REPEAT_DELAY`, then repeats, and stops at the wall. Both keys together move nothing. |
+| `update_turns_drops_and_does_nothing_when_nothing_is_asked` | `Game::update` | An empty input with no time changes nothing and pushes no event. Up turns the piece; Space locks it on its landing row. |
+| `update_holds_a_resting_piece_for_the_lock_delay_and_a_move_restarts_it` | `Game::update` | A resting piece is free until `LOCK_DELAY`; a step sideways restarts the delay; it then locks where it was moved to. |
+| `a_stalled_frame_is_cut_short_so_a_resting_piece_does_not_lock_at_once` | `MAX_DT` | A frame of five seconds, cut to `MAX_DT` as `main` does, does not lock a resting piece. |
+| `the_same_seed_deals_the_same_pieces_and_another_seed_does_not` | `Game::seeded` | Two games from one seed deal the same 41 pieces; another seed deals others. |
+| `the_generator_keeps_its_uneven_mix_of_shapes` | `random_piece` | Over 200,000 pieces each size is a third, the corner of 3 cells is 22.2% and the bar of 5 is 0.56%. A change to the generator that flattens the mix fails here. |
 
 ### Effects
 
@@ -172,7 +181,7 @@ prove that each stage leads where the sound bench assumes it does. See
 
 | Area | Behaviour with no test |
 | --- | --- |
-| `Game::update` | The function itself: reading keys, applying repeat moves, both keys held, and that it calls `sidestep`, `rotate`, `hard_drop` and `descend` at the right moments. Those four are tested. |
+| `Input::read` | That each key lands in the right field of `Input`. `Game::update` itself is tested. |
 | `main` | The order of a frame, the P toggle, P being ignored when the game is over, and the seeding of the random generator. |
 | Rendering | `conf`, `draw_piece`, the `Game::draw` family and the three `Fx::draw_*` functions: what is actually drawn, including which moves get a faint copy of the piece. This can only be judged by running the game. |
 | Effects in `main` | That `Fx::tick` is skipped during a pause and that a restart replaces `Fx`. |

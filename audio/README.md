@@ -59,8 +59,8 @@ derived like the theme's (`TITLE_TEMPO` in `compose.py`).
 ## The French-touch alternative
 
 `theme_french.score` (from `french.py`, run `python3 audio/french.py`) is an
-alternative gameplay loop in a filtered disco-house style. It is not wired into
-the game. It keeps the theme's chords, the 3 + 4 + 5 bar, the three ticks and
+alternative gameplay loop in a filtered disco-house style, one of the three
+songs a game is played to. It keeps the theme's chords, the 3 + 4 + 5 bar, the three ticks and
 the motif; around them, a kick plays four to the bar (pulses 1, 4, 7, 10,
 crossing the cells), off-beat chord stabs and a pad pump against a compressor
 keyed by the kick, a muted pluck plays the middle cell, the bass plays the low
@@ -74,8 +74,8 @@ peak under -3 dBFS. Render it like the others, into `assets/theme_french.ogg`.
 ## The 8-bit punk alternative
 
 `theme_punk.score` (from `punk.py`, run `python3 audio/punk.py`) is an
-alternative gameplay loop played by a chip band driven hard. It is not wired
-into the game. It keeps the theme's chords, the 3 + 4 + 5 bar and the motif: the
+alternative gameplay loop played by a chip band driven hard, one of the three
+songs a game is played to. It keeps the theme's chords, the 3 + 4 + 5 bar and the motif: the
 low cell becomes square-wave power chords (root, fifth, octave) chugging every
 pulse with accents on the cell heads, a triangle bass plays every pulse, the
 middle and high cells are thin-pulse arpeggios, and a 25% pulse lead plays the

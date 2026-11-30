@@ -4,7 +4,7 @@
 //! It only draws. `main` reads the keys and owns the music; nothing here touches a game.
 
 use crate::fx::{alpha, ease_out};
-use crate::{random_piece, Piece, BG, CELL, COLORS, DIM, GUIDE, PANEL, TEXT, VIEW_H, W, WELL};
+use crate::{random_piece, Piece, Rng, BG, CELL, COLORS, DIM, GUIDE, PANEL, TEXT, VIEW_H, W, WELL};
 use macroquad::prelude::*;
 
 const SPAWN: f32 = 0.9; // seconds between two drifting pieces
@@ -47,7 +47,8 @@ impl Title {
 
     /// A new random piece in a random column, its top `y` view units down.
     fn spawn(&mut self, y: f32) {
-        let mut piece = random_piece();
+        // decoration, not a game: any shape will do, from the program's own generator
+        let mut piece = random_piece(&mut Rng(u64::from(rand::rand())));
         let left = piece.cells.iter().map(|c| c.0).min().unwrap();
         let right = piece.cells.iter().map(|c| c.0).max().unwrap();
         piece.x = rand::gen_range(-left, W - right);

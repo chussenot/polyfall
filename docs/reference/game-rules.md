@@ -71,9 +71,11 @@ What follows:
 - The code does not make shapes equally likely, does not treat mirror images
   as one shape and does not avoid repeating the previous shape.
 
-`main` seeds the random generator once, with the clock in microseconds:
-`rand::srand((macroquad::miniquad::date::now() * 1e6) as u64)`. Two games
-started one after the other get different pieces.
+Every `Game` owns its generator, `Rng`. `Game::new` seeds it from the program's
+generator, which `main` seeds once from the clock in microseconds, so two games
+started one after the other get different pieces. `Game::seeded(seed)` deals
+the same pieces every time: tests use it, and a game can be replayed from its
+seed.
 
 ## Life of a piece
 

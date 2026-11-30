@@ -68,13 +68,33 @@ struct Piece {
     color: u8, // 1-based index into COLORS; 0 means empty in the grid
 }
 
+/// The source of every random choice a game makes. Each game owns one, so a game started from
+/// a known seed deals a known sequence of pieces: that is what lets a rule be tested and a
+/// game be replayed. (SplitMix64: small, fast, and good enough to pick shapes with.)
+struct Rng(u64);
+
+impl Rng {
+    fn next(&mut self) -> u64 {
+        self.0 = self.0.wrapping_add(0x9E37_79B9_7F4A_7C15);
+        let mut z = self.0;
+        z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+        z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+        z ^ (z >> 31)
+    }
+
+    /// A number from 0 to `n - 1`, each as likely as the next.
+    fn below(&mut self, n: usize) -> usize {
+        (((self.next() >> 32) * n as u64) >> 32) as usize
+    }
+}
+
 /// Grows a random connected shape of 3 to 5 cells.
-fn random_piece() -> Piece {
-    let n = rand::gen_range(3, 6) as usize;
+fn random_piece(rng: &mut Rng) -> Piece {
+    let n = 3 + rng.below(3);
     let mut cells = vec![(0, 0)];
     while cells.len() < n {
-        let (x, y) = cells[rand::gen_range(0, cells.len() as i32) as usize];
-        let (dx, dy) = [(1, 0), (-1, 0), (0, 1), (0, -1)][rand::gen_range(0, 4) as usize];
+        let (x, y) = cells[rng.below(cells.len())];
+        let (dx, dy) = [(1, 0), (-1, 0), (0, 1), (0, -1)][rng.below(4)];
         if !cells.contains(&(x + dx, y + dy)) {
             cells.push((x + dx, y + dy));
         }
@@ -88,7 +108,31 @@ fn random_piece() -> Piece {
     }
 }
 
+/// What the player asks of the falling piece in one frame. `main` reads it from the keyboard;
+/// a test writes it by hand.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+struct Input {
+    pressed: i32, // Left or Right went down this frame: -1, 0 or 1
+    held: i32,    // Left or Right is down: -1, 0 or 1
+    rotate: bool, // Up went down this frame
+    drop: bool,   // Space went down this frame
+    soft: bool,   // Down is held
+}
+
+impl Input {
+    fn read() -> Self {
+        Input {
+            pressed: is_key_pressed(KeyCode::Right) as i32 - is_key_pressed(KeyCode::Left) as i32,
+            held: is_key_down(KeyCode::Right) as i32 - is_key_down(KeyCode::Left) as i32,
+            rotate: is_key_pressed(KeyCode::Up),
+            drop: is_key_pressed(KeyCode::Space),
+            soft: is_key_down(KeyCode::Down),
+        }
+    }
+}
+
 struct Game {
+    rng: Rng,
     grid: Grid,
     piece: Piece,
     next: Piece,
@@ -108,17 +152,32 @@ struct Game {
 
 const REPEAT_DELAY: f32 = 0.17;
 const REPEAT_RATE: f32 = 0.05;
+const MAX_DT: f32 = 0.1; // the longest frame the game believes: a stalled window must not play 5 s at once
 const IDLE_PAUSE: f32 = 8.0; // seconds without a key before the game pauses itself
 const LOCK_DELAY: f32 = 0.5; // seconds a piece rests on something before it locks
 const LOCK_RESETS: u32 = 15; // moves or turns on the ground that restart LOCK_DELAY, per piece
 
 impl Game {
+    /// A game with pieces nobody can predict: seeded from the program's own generator, which
+    /// `main` seeds from the clock.
     fn new() -> Self {
+        Game::seeded(((rand::rand() as u64) << 32) | rand::rand() as u64)
+    }
+
+    /// A game that deals the same pieces every time it is started from the same seed.
+    fn seeded(seed: u64) -> Self {
+        let mut rng = Rng(seed);
+        let (piece, next, after) = (
+            random_piece(&mut rng),
+            random_piece(&mut rng),
+            random_piece(&mut rng),
+        );
         Game {
+            rng,
             grid: [[0; W as usize]; H as usize],
-            piece: random_piece(),
-            next: random_piece(),
-            after: random_piece(),
+            piece,
+            next,
+            after,
             score: 0,
             lines: 0,
             fall: 0.0,
@@ -261,7 +320,7 @@ impl Game {
         self.resets = 0;
         self.piece = std::mem::replace(
             &mut self.next,
-            std::mem::replace(&mut self.after, random_piece()),
+            std::mem::replace(&mut self.after, random_piece(&mut self.rng)),
         );
         self.over = !self.fits(&self.piece.cells, self.piece.x, self.piece.y);
         if self.over {
@@ -300,29 +359,29 @@ impl Game {
         self.paused |= self.idle >= IDLE_PAUSE;
     }
 
-    fn update(&mut self) {
+    /// One frame of play: what the player asked for, then `dt` seconds of falling. It reads
+    /// neither the keyboard nor the clock, so a test can drive it.
+    fn update(&mut self, input: Input, dt: f32) {
         let before = (self.piece.x, self.piece.y, self.piece.cells.clone());
-        let pressed = is_key_pressed(KeyCode::Right) as i32 - is_key_pressed(KeyCode::Left) as i32;
-        let down = is_key_down(KeyCode::Right) as i32 - is_key_down(KeyCode::Left) as i32;
-        if pressed != 0 {
+        if input.pressed != 0 {
             self.held = 0.0;
-            self.sidestep(pressed);
-        } else if down != 0 {
-            let held = self.held + get_frame_time();
+            self.sidestep(input.pressed);
+        } else if input.held != 0 {
+            let held = self.held + dt;
             for _ in 0..Self::repeats(self.held, held) {
-                self.shift(down, 0);
+                self.shift(input.held, 0);
             }
             self.held = held;
         }
-        if is_key_pressed(KeyCode::Up) {
+        if input.rotate {
             self.rotate();
         }
-        if is_key_pressed(KeyCode::Space) {
+        if input.drop {
             self.hard_drop();
             return;
         }
         let moved = before != (self.piece.x, self.piece.y, self.piece.cells.clone());
-        self.gravity(get_frame_time(), is_key_down(KeyCode::Down), moved);
+        self.gravity(dt, input.soft, moved);
     }
 
     /// Falling, and locking. A piece that rests on something locks after `LOCK_DELAY`, not
@@ -616,7 +675,8 @@ enum Screen {
 async fn main() {
     // microseconds: two games started within the same second must not get the same pieces
     rand::srand((macroquad::miniquad::date::now() * 1e6) as u64);
-    // a staged game is not a real one: the sound bench must not leave a best score behind
+    prevent_quit(); // closing the window is asked for, so the best score can be kept first
+                    // a staged game is not a real one: the sound bench must not leave a best score behind
     let best_file = if cfg!(feature = "stage") {
         None
     } else {
@@ -649,9 +709,16 @@ async fn main() {
         Desk::new()
     };
     loop {
+        let dt = get_frame_time().min(MAX_DT);
+        if is_quit_requested() {
+            keep(game.score); // a game closed in mid-play still counts
+            break;
+        }
         if is_key_pressed(KeyCode::M) {
             speakers.toggle_mute();
         }
+        // the key that starts a game is not also that game's first move
+        let mut input = Input::read();
         if screen == Screen::Title {
             if is_key_pressed(KeyCode::Escape) {
                 break;
@@ -666,9 +733,10 @@ async fn main() {
                 game.best = keep(game.score);
                 fx = Fx::default();
                 desk.restart(next_song(&mut song));
+                input = Input::default();
             } else {
-                title.tick(get_frame_time());
-                desk.frame(false, get_frame_time());
+                title.tick(dt);
+                desk.frame(false, dt);
                 speakers.obey(desk.orders());
                 title.draw(game.best, speakers.muted());
                 next_frame().await;
@@ -694,11 +762,11 @@ async fn main() {
         if is_key_pressed(KeyCode::P) && !game.over {
             game.paused = !game.paused;
         }
-        game.tick_idle(get_frame_time(), !get_keys_down().is_empty());
+        game.tick_idle(dt, !get_keys_down().is_empty());
         if !game.over && !game.paused {
             #[cfg(feature = "stage")]
             stage::keys(&mut game);
-            game.update();
+            game.update(input, dt);
         }
         // effects and sound only listen: they take what happened and never hand anything back
         let score = game.score;
@@ -710,10 +778,10 @@ async fn main() {
             fx.on(event);
         }
         // sound runs through a pause, unlike effects: that is when the music fades out and back
-        desk.frame(game.paused, get_frame_time());
+        desk.frame(game.paused, dt);
         speakers.obey(desk.orders());
         if !game.paused {
-            fx.tick(get_frame_time()); // a pause freezes effects with the game; the end does not
+            fx.tick(dt); // a pause freezes effects with the game; the end does not
         }
         game.draw(&fx);
         next_frame().await
@@ -741,11 +809,183 @@ mod tests {
         assert_eq!(seen.len(), 3);
     }
 
+    /// The cells of a piece, moved so its lowest column and row are 0, in a fixed order.
+    fn shape(p: &Piece) -> Vec<(i32, i32)> {
+        let (x0, y0) = (
+            p.cells.iter().map(|c| c.0).min().unwrap(),
+            p.cells.iter().map(|c| c.1).min().unwrap(),
+        );
+        let mut cells: Vec<_> = p.cells.iter().map(|c| (c.0 - x0, c.1 - y0)).collect();
+        cells.sort_unstable();
+        cells
+    }
+
+    #[test]
+    fn the_same_seed_deals_the_same_pieces_and_another_seed_does_not() {
+        let deal = |seed| {
+            let mut g = Game::seeded(seed);
+            let mut dealt = vec![g.piece.cells.clone()];
+            for _ in 0..40 {
+                g.hard_drop();
+                g.grid = [[0; W as usize]; H as usize]; // keep the well empty: only the deal matters
+                g.over = false;
+                dealt.push(g.piece.cells.clone());
+            }
+            dealt
+        };
+        assert_eq!(deal(7), deal(7));
+        assert_ne!(deal(7), deal(8));
+    }
+
+    #[test]
+    fn the_generator_keeps_its_uneven_mix_of_shapes() {
+        // the shares the growth rule gives, worked out exactly in docs/game-studio/GAMEPLAY_DESIGN.md
+        let mut rng = Rng(20261130);
+        let (mut sizes, mut bar5, mut corner3, n) = ([0u32; 6], 0u32, 0u32, 200_000);
+        for _ in 0..n {
+            let p = random_piece(&mut rng);
+            let s = shape(&p);
+            sizes[s.len()] += 1;
+            let (w, h) = (
+                s.iter().map(|c| c.0).max().unwrap() + 1,
+                s.iter().map(|c| c.1).max().unwrap() + 1,
+            );
+            bar5 += (s.len() == 5 && w.min(h) == 1) as u32;
+            corner3 += (s.len() == 3 && w == 2 && h == 2) as u32;
+        }
+        let share = |count: u32| count as f32 / n as f32;
+        for (size, &count) in sizes.iter().enumerate().skip(3) {
+            assert!((share(count) - 1.0 / 3.0).abs() < 0.005, "{size} cells");
+        }
+        assert!((share(corner3) - 0.2222).abs() < 0.005); // the commonest shape
+        assert!((share(bar5) - 0.00556).abs() < 0.001); // the rarest: 40 times rarer
+    }
+
+    /// A one-cell piece in an empty well, `rows` above the floor, at column 5.
+    fn falling(rows: i32) -> Game {
+        let mut g = Game::seeded(3);
+        g.piece = Piece {
+            cells: vec![(0, 0)],
+            x: 5,
+            y: H - 1 - rows,
+            color: 1,
+        };
+        g
+    }
+
+    /// Runs `update` at 60 frames a second for `seconds`.
+    fn play(g: &mut Game, input: Input, seconds: f32) {
+        for _ in 0..(seconds / FRAME).round() as usize {
+            g.update(input, FRAME);
+        }
+    }
+
+    #[test]
+    fn update_lets_the_piece_fall_at_the_level_s_pace_and_faster_with_down_held() {
+        let mut g = falling(15);
+        play(&mut g, Input::default(), 1.9); // level 0: a row every 0.6 s
+        assert_eq!(g.piece.y, H - 1 - 15 + 3);
+        g.lines = 50; // level 5: a row every 0.35 s
+        play(&mut g, Input::default(), 1.1);
+        assert_eq!(g.piece.y, H - 1 - 15 + 3 + 3);
+        let before = g.piece.y;
+        let soft = Input {
+            soft: true,
+            ..Input::default()
+        };
+        play(&mut g, soft, 0.25); // a row every 0.04 s, rounded up to whole frames: every 3 frames
+        assert_eq!(g.piece.y, before + 5);
+    }
+
+    #[test]
+    fn update_moves_once_on_a_press_then_repeats_while_the_key_is_held() {
+        let mut g = falling(15);
+        let press = Input {
+            pressed: -1,
+            held: -1,
+            ..Input::default()
+        };
+        let hold = Input {
+            held: -1,
+            ..Input::default()
+        };
+        g.update(press, FRAME);
+        assert_eq!(g.piece.x, 4);
+        play(&mut g, hold, 0.15); // not yet REPEAT_DELAY
+        assert_eq!(g.piece.x, 4);
+        play(&mut g, hold, 0.13); // 0.28 s held: repeats at 0.17, 0.22 and 0.27
+        assert_eq!(g.piece.x, 1);
+        play(&mut g, hold, 1.0); // and it stops at the wall
+        assert_eq!(g.piece.x, 0);
+        // both keys held cancel out
+        let both = Input::default();
+        play(&mut g, both, 0.5);
+        assert_eq!(g.piece.x, 0);
+    }
+
+    #[test]
+    fn update_turns_drops_and_does_nothing_when_nothing_is_asked() {
+        let mut g = falling(15);
+        g.piece.cells = vec![(0, 0), (1, 0)];
+        let (x, y) = (g.piece.x, g.piece.y);
+        g.update(Input::default(), 0.0);
+        assert_eq!((g.piece.x, g.piece.y), (x, y));
+        assert!(g.events.is_empty());
+        g.update(
+            Input {
+                rotate: true,
+                ..Input::default()
+            },
+            0.0,
+        );
+        assert_eq!(g.piece.cells, vec![(0, 0), (0, 1)]);
+        g.update(
+            Input {
+                drop: true,
+                ..Input::default()
+            },
+            0.0,
+        );
+        assert!(locked(&g));
+        assert_eq!(g.grid[H as usize - 1][5], 1);
+    }
+
+    #[test]
+    fn update_holds_a_resting_piece_for_the_lock_delay_and_a_move_restarts_it() {
+        let mut g = falling(0);
+        play(&mut g, Input::default(), LOCK_DELAY - 0.1);
+        assert!(!locked(&g));
+        // a step sideways just before the lock buys the whole delay again
+        g.update(
+            Input {
+                pressed: 1,
+                held: 1,
+                ..Input::default()
+            },
+            FRAME,
+        );
+        play(&mut g, Input::default(), LOCK_DELAY - 0.1);
+        assert!(!locked(&g));
+        play(&mut g, Input::default(), 0.2);
+        assert!(locked(&g));
+        assert_eq!(g.grid[H as usize - 1][6], 1);
+    }
+
+    #[test]
+    fn a_stalled_frame_is_cut_short_so_a_resting_piece_does_not_lock_at_once() {
+        // what `main` does with a frame of five seconds
+        let mut g = falling(0);
+        g.update(Input::default(), 5.0_f32.min(MAX_DT));
+        assert!(!locked(&g));
+        const { assert!(MAX_DT < LOCK_DELAY && MAX_DT < 0.6) };
+    }
+
     #[test]
     fn random_pieces_spawn_inside_the_well() {
         let g = Game::new();
+        let mut rng = Rng(1);
         for _ in 0..1000 {
-            let p = random_piece();
+            let p = random_piece(&mut rng);
             assert!((3..=5).contains(&p.cells.len()));
             assert!(g.fits(&p.cells, p.x, p.y));
         }
@@ -770,8 +1010,9 @@ mod tests {
 
     #[test]
     fn colour_follows_cell_count() {
+        let mut rng = Rng(2);
         for _ in 0..1000 {
-            let p = random_piece();
+            let p = random_piece(&mut rng);
             assert_eq!(p.color as usize, p.cells.len() - 2);
         }
     }

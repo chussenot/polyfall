@@ -140,11 +140,15 @@ receives them as arguments. `Game::tick_idle(dt, key_active)` and
 the keyboard and passes the values in. Follow the same pattern for new logic.
 
 Only these functions call drawing, time or input functions, and none of them is
-tested: `main`, `Game::update`, `Game::draw`, `Game::draw_well`,
+tested: `main`, `Input::read`, `Game::draw`, `Game::draw_well`,
 `Game::draw_panel`, `Game::draw_overlay`, `draw_piece`, `Fx::draw_under`,
-`Fx::draw_clear` and `Fx::draw_over`. `Game::update` keeps what it can in
-functions that read no key: `Game::sidestep`, `Game::descend`, `Game::rotate`
-and `Game::hard_drop` are tested.
+`Fx::draw_clear` and `Fx::draw_over`. `Game::update(input, dt)` reads neither:
+`main` reads the keyboard into an `Input`, cuts the frame time to `MAX_DT`
+(`0.1` s, so a stalled window does not play seconds at once) and passes both
+in. The tests drive `update` the same way.
+
+Randomness follows the rule too. Every `Game` owns an `Rng`; `Game::seeded`
+gives a game whose pieces a test can count on.
 
 Effects follow the same rule. `Fx::on(event)` and `Fx::tick(dt)` receive what
 happened and how much time passed, and the functions that say how to draw

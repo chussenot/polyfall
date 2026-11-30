@@ -80,16 +80,21 @@ def check_room():
     print(f"\nmaster {master:.2f}: every level is {-sig.db(master):.1f} dB under its number in the balance")
     print(f"the theme alone                              peak {sig.peak(theme):+6.1f} dBFS")
     failures = []
-    for title, groups in (("all that can start on one block", model.one_block()),
-                          ("two locks within a second", model.two_locks())):
-        found = model.highest(groups)
-        print(f"{title:<44} peak {found['peak']:+6.1f} dBFS   {found['over']} of {found['placements']} placements over full scale")
-        print(f"    highest: {found['label']}, {found['seconds']:.1f} s into the theme")
-        print(f"    without the theme {found['alone']:+.1f} dBFS; if its highest sample met the theme's, {found['anywhere']:+.1f} dBFS")
-        if found["over"]:
-            failures.append(f"{title}: passes full scale in {found['over']} placements, by up to {found['peak']:.1f} dB "
-                            f"({found['label']}). The sound card will clip it: lower MASTER in src/sound.rs, or the "
-                            f"level of what is in the pile.")
+    # every song a game can be played to is a bed the effects pile up on: try them all
+    main = sounds["theme"]
+    for song in [name for name in ("theme", "theme_french", "theme_punk") if name in sounds]:
+        sounds["theme"] = sounds[song] if song != "theme" else main
+        for title, groups in (("all that can start on one block", model.one_block()),
+                              ("two locks within a second", model.two_locks())):
+            found = model.highest(groups)
+            print(f"{song + ': ' + title:<52} peak {found['peak']:+6.1f} dBFS   {found['over']} of {found['placements']} placements over full scale")
+            print(f"    highest: {found['label']}, {found['seconds']:.1f} s into the song")
+            print(f"    without the song {found['alone']:+.1f} dBFS; if its highest sample met the song's, {found['anywhere']:+.1f} dBFS")
+            if found["over"]:
+                failures.append(f"{song}, {title}: passes full scale in {found['over']} placements, by up to {found['peak']:.1f} dB "
+                                f"({found['label']}). The sound card will clip it: lower MASTER in src/sound.rs, or the "
+                                f"level of what is in the pile.")
+    sounds["theme"] = main
     seconds = len(theme) / game.RATE
     worst, over, runs = -180.0, 0, 12
     for seed in range(runs):

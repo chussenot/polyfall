@@ -95,4 +95,4 @@ and `top_row_piece_can_still_turn`.
   or into the stack beneath it turns only if a sideways kick fits.
 - **Kicks are not combined.** The row down is tried last and never together
   with a sideways kick.
-- **No feedback.** A refused turn draws nothing and records nothing.
+- **Sound only.** A refused turn pushes `Event::Blocked`, which plays a knock. Nothing is drawn.
