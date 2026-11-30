@@ -58,6 +58,7 @@ author of the game decides. The work packages are in the
 
 | Package | Deviation |
 | --- | --- |
+| 2 | The roadmap asked for each shape's share to stay within 1 point. It cannot: the commonest shape is the one most often drawn again. Measured: the corner of three goes from 22.4% to 18.6%, the bar of five from 0.59% to 0.69%; most to least is 27 to 1, was 38. Repeats of the last piece 11.2% to 2.5%; two alike on screen 30.0% to 7.4%. Accepted: the mix is still strongly uneven. |
 | 1 | None. Measured in the game's own code: no refusal on the first turn or in mid-well, under 3% on an empty floor. A step up taken while the piece still rests afterwards is charged twice, once by the kick and once as a move on the ground: the price errs on the side of locking. |
 
 ## Deliberately not changed

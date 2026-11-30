@@ -68,8 +68,13 @@ What follows:
 - A new piece covers columns 2 to 10 at most, so it always fits in an empty
   well.
 - The colour depends only on the cell count, never on the shape.
-- The code does not make shapes equally likely, does not treat mirror images
-  as one shape and does not avoid repeating the previous shape.
+- The code does not make shapes equally likely: the corner of three cells is
+  about 30 times as common as the bar of five. That uneven mix is the
+  difficulty of the game and is kept on purpose.
+- `deal` hands a game its pieces. A piece with the shape of either of the last
+  two, turned or mirrored, is drawn again, once. A repeat of the piece before
+  falls from 11% to 2.5%, and two alike among the three pieces on screen from
+  30% to 7%. It is one redraw only, so any shape can still follow any other.
 
 Every `Game` owns its generator, `Rng`. `Game::new` seeds it from the program's
 generator, which `main` seeds once from the clock in microseconds, so two games

@@ -1,6 +1,6 @@
 ---
 title: Tests
-description: What each of the 72 unit tests in src/main.rs, src/fx.rs, src/sound.rs, src/best.rs and src/stage.rs proves, and which behaviour has no test.
+description: What each of the 74 unit tests in src/main.rs, src/fx.rs, src/sound.rs, src/best.rs and src/stage.rs proves, and which behaviour has no test.
 source:
   - tests::random_pieces_spawn_inside_the_well
   - tests::landing_row_stops_on_the_stack_or_the_floor
@@ -33,13 +33,13 @@ you change game logic, to know whether a test will catch a mistake.
 
 ## How the tests work
 
-There are 72 tests: 35 for the game in the `tests` module at the end of
+There are 74 tests: 37 for the game in the `tests` module at the end of
 `src/main.rs`, 14 for the effects in the `tests` module at the end of
 `src/fx.rs`, 17 for the sound in the `tests` module at the end of
 `src/sound.rs`, 2 for the best score in `src/best.rs`, and 4 for the staging
 keys in `src/stage.rs`. Run them with `mise run test`, which is
 `cargo test --all-features`: plain `cargo test` leaves the staging keys out and
-runs 68, one of which, the song rotation, runs only without the feature (the staging build always plays the theme). With all features it is 71. They open no window and play no
+runs 70, one of which, the song rotation, runs only without the feature (the staging build always plays the theme). With all features it is 73. They open no window and play no
 sound. Each test builds a `Game`, sets
 fields by hand to create a situation, calls one function and checks the result.
 
@@ -90,7 +90,7 @@ cannot be tested this way.
 | `a_piece_lying_on_the_floor_turns_by_stepping_up_and_pays_a_lock_reset` | `Game::rotate` | A bar on the floor turns upright one row up and uses a reset. With the resets spent, or a locked cell in the way, the turn is refused. |
 | `a_piece_turned_on_every_frame_still_locks` | `Game::update` | A piece turned on every frame locks within 20 s: the step up cannot keep it alive. |
 | `a_turn_on_the_top_row_steps_down_two_rows_only_past_the_top_of_the_well` | `Game::rotate` | A bar of five on the top row turns by stepping down two rows. It does not when a locked cell is in the way. |
-| `turns_are_rarely_refused_at_the_top_never_at_a_wall_and_seldom_on_the_floor` | `Game::rotate` | Over 3,000 pieces, every way up and every column: the first turn of a new piece always works, a turn in mid-well is never refused, and under 3% of turns on an empty floor are. |
+| `turns_are_rarely_refused_at_the_top_never_at_a_wall_and_seldom_on_the_floor` | `Game::rotate` | Over 500 pieces, every way up and every column: the first turn of a new piece always works, a turn in mid-well is never refused, and under 3% of turns on an empty floor are. |
 | `top_row_piece_can_still_turn` | `Game::rotate` | A three-cell bar on row 0 turns and moves down one row. |
 
 [Rotation and kicks](rotation-and-kicks.md#three-examples) works through these
@@ -118,6 +118,8 @@ cases.
 | `update_holds_a_resting_piece_for_the_lock_delay_and_a_move_restarts_it` | `Game::update` | A resting piece is free until `LOCK_DELAY`; a step sideways restarts the delay; it then locks where it was moved to. |
 | `a_stalled_frame_is_cut_short_so_a_resting_piece_does_not_lock_at_once` | `MAX_DT` | A frame of five seconds, cut to `MAX_DT` as `main` does, does not lock a resting piece. |
 | `the_same_seed_deals_the_same_pieces_and_another_seed_does_not` | `Game::seeded` | Two games from one seed deal the same 41 pieces; another seed deals others. |
+| `a_shape_is_the_same_turned_or_mirrored_and_differs_from_another` | `shape_of` | An L, the same L turned and the same L mirrored are one shape; a T is another. |
+| `dealt_pieces_seldom_repeat_a_recent_shape_and_keep_the_mix` | `deal` | Without the redraw 11% of pieces repeat the last and 30% of screens show two alike; with it, under 3% and under 9%, and never zero. The corner of three stays the commonest shape, over 20 times the bar of five. |
 | `the_generator_keeps_its_uneven_mix_of_shapes` | `random_piece` | Over 200,000 pieces each size is a third, the corner of 3 cells is 22.2% and the bar of 5 is 0.56%. A change to the generator that flattens the mix fails here. |
 
 ### Effects
