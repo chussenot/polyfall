@@ -12,7 +12,9 @@ source:
 
 # Implementation roadmap
 
-Stage B, not started. Each package is one pull request, builds, passes
+> **Status, 30 November 2026.** Stage B is finished: packages 0 to 10 are merged (PRs #9 to #20), with one part open: the reduced-motion switch of package 6. The status of each package, checked against the code, is in the [Phase 2 implementation audit](phase-2/IMPLEMENTATION_AUDIT.md). The first table below numbers improvements by value, not by package. The next programme is the [Phase 2 roadmap](phase-2/NEXT_ITERATION_ROADMAP.md).
+
+Stage B, as proposed before it started. Each package is one pull request, builds, passes
 `mise run check`, and updates the reference pages it makes stale. Rules come
 before looks. Decision numbers refer to [Decisions](DECISIONS.md).
 

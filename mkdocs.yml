@@ -28,6 +28,15 @@ nav:
       - QA findings: game-studio/QA_FINDINGS.md
       - Decisions: game-studio/DECISIONS.md
       - Roadmap: game-studio/IMPLEMENTATION_ROADMAP.md
+  - Studio phase 2:
+      - Executive summary: game-studio/phase-2/EXECUTIVE_SUMMARY.md
+      - Implementation audit: game-studio/phase-2/IMPLEMENTATION_AUDIT.md
+      - Gameplay validation: game-studio/phase-2/GAMEPLAY_VALIDATION.md
+      - Visual and UX validation: game-studio/phase-2/VISUAL_UX_VALIDATION.md
+      - Audio validation: game-studio/phase-2/AUDIO_VALIDATION.md
+      - QA and release readiness: game-studio/phase-2/QA_RELEASE_READINESS.md
+      - Next iteration roadmap: game-studio/phase-2/NEXT_ITERATION_ROADMAP.md
+      - Studio decisions: game-studio/phase-2/STUDIO_DECISIONS.md
 
 extra_javascript:
   - https://cdn.jsdelivr.net/npm/mermaid@10.9.1/dist/mermaid.min.js
