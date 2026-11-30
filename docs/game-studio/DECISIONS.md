@@ -54,6 +54,13 @@ author of the game decides. The work packages are in the
 | A3 | The sound bench checks headroom over all three songs. | Theme only, as today. | The worst case is over the French-touch song, at -1.0 dBFS, and the bench does not look there. |
 | A4 | No per-song levels for effects. | Offsets per song. | Measured: no effect is masked more over the new songs than over the theme. |
 
+## Checked by the author
+
+On 30 November the author played the game on their laptop and found the audio fine, the frame
+rate fine and the display good. That closes what the deviations below list as not checked: the
+mix and the fade at the end (A2) heard, 60 frames a second with tiles, the type on a real display.
+Still open: the reduced-motion switch.
+
 ## Deviations in Stage B
 
 | Package | Deviation |
