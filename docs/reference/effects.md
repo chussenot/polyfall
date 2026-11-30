@@ -74,7 +74,8 @@ page. The same events drive the [sound](sound.md).
 | --- | --- | --- | --- |
 | `Moved` | `Game::shift` | The piece moved: a key, a repeat move or one row of falling. Not when the move was refused. | `dx`, `dy` in cells. |
 | `Rotated` | `Game::rotate` | The piece turned. Not when the turn was refused. | The kick, `dx` and `dy` in cells. |
-| `Blocked` | `Game::sidestep`, `Game::rotate` | A key press asked for a sideways move or a turn that had no room. Not for a held key that keeps pushing at a wall. | Nothing. |
+| `Blocked` | `Game::sidestep`, `Game::rotate` | A key press asked for a sideways move or a turn that had no room. Not for a held key that keeps pushing at a wall. | `dx`: the direction asked for, -1 or 1, or 0 for a turn. |
+| `Landed` | `Game::gravity` | The falling piece came to rest by itself or under a soft drop, and is not locked yet. Once per touchdown: not again when a move restarts the lock delay, and never for a hard drop. | `cells`: its cells that rest on something. |
 | `SoftDropped` | `Game::descend` | The row the piece has just fallen, already reported by `Moved`, fell with Down held. | Nothing. |
 | `HardDropped` | `Game::hard_drop` | Space. `Locked` always follows. | `rows`: how far the piece dropped. |
 | `Locked` | `Game::lock` | The piece became part of the stack. | Its `cells` in the well, its `color`, the rows `cleared`, the well `before` those rows were removed, and the `points` gained. |
@@ -85,7 +86,22 @@ page. The same events drive the [sound](sound.md).
 still there. The effects need it to draw the removed rows and to find which
 cells the piece came to rest on.
 
-`Blocked` and `SoftDropped` start no effect. They are heard, not seen.
+`SoftDropped` starts no effect. It is heard, not seen.
+
+`Blocked` makes the piece lean toward what stopped it: `BUMP` (a tenth of a
+cell, 3 units) sideways, or `BUMP_TURN` (0.12 rad) into a refused turn. It comes
+back by the same catch-up as a move, within about 0.1 s.
+
+`Landed` draws a thin line of light under each resting cell for `TOUCH`
+(0.15 s): quieter and shorter than a lock's line. The piece has arrived but is
+not set.
+
+The lock delay itself is drawn from game state, not from an event. As
+`Game::ground` runs toward `LOCK_DELAY`, `Game::draw_well` whitens the piece by
+up to `WARM` (30%) and brightens a line under its resting cells up to
+`WARM_LINE`, both by the square of the time elapsed, so the last third of the
+delay is plainly hot. A move that restarts the delay cools it at once. When
+the 15 restarts are spent it no longer cools.
 
 ## What each event starts
 

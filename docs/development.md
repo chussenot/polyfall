@@ -80,12 +80,12 @@ macroquad = { version = "0.4", features = ["audio"] }
 
 The `audio` feature needs the ALSA development headers to build on Linux.
 
-The game plays 18 sounds, compiled into the binary with `include_bytes!`:
+The game plays 22 sounds, compiled into the binary with `include_bytes!`:
 
 | Files | What | Rendered from |
 | --- | --- | --- |
-| `assets/*.ogg`, 3 files | The theme, the level-up cue and the game-over cue. | `audio/*.score`, written by `audio/compose.py` |
-| `assets/sfx/*.wav`, 15 files | The sound effects. | `audio/sfx/*.score`, written by `audio/sfx.py` |
+| `assets/*.ogg`, 6 files | The title theme, the three game songs, the level-up cue and the game-over cue. | `audio/*.score`, written by `audio/compose.py`, `french.py` and `punk.py` |
+| `assets/sfx/*.wav`, 16 files | The sound effects. | `audio/sfx/*.score`, written by `audio/sfx.py` |
 
 `mise run audio` renders them all; it needs `sonomorph-render` and ffmpeg, and
 `audio/README.md` says how to install the first. The rendered files are

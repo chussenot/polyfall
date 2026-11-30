@@ -107,4 +107,4 @@ and `top_row_piece_can_still_turn`.
   no longer tried.
 - **Kicks are not combined.** A row down or up is never tried together with a
   sideways kick.
-- **Sound only.** A refused turn pushes `Event::Blocked`, which plays a knock. Nothing is drawn.
+- **A knock and a lean.** A refused turn pushes `Event::Blocked { dx: 0 }`: a knock is heard and the piece leans a few degrees into the turn and comes back. See [Effects](effects.md).

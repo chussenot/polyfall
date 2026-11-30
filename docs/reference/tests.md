@@ -1,6 +1,6 @@
 ---
 title: Tests
-description: What each of the 77 unit tests in src/main.rs, src/fx.rs, src/sound.rs, src/best.rs and src/stage.rs proves, and which behaviour has no test.
+description: What each of the 81 unit tests in src/main.rs, src/fx.rs, src/sound.rs, src/best.rs and src/stage.rs proves, and which behaviour has no test.
 source:
   - tests::random_pieces_spawn_inside_the_well
   - tests::landing_row_stops_on_the_stack_or_the_floor
@@ -33,13 +33,13 @@ you change game logic, to know whether a test will catch a mistake.
 
 ## How the tests work
 
-There are 77 tests: 40 for the game in the `tests` module at the end of
-`src/main.rs`, 14 for the effects in the `tests` module at the end of
+There are 81 tests: 42 for the game in the `tests` module at the end of
+`src/main.rs`, 16 for the effects in the `tests` module at the end of
 `src/fx.rs`, 17 for the sound in the `tests` module at the end of
 `src/sound.rs`, 2 for the best score in `src/best.rs`, and 4 for the staging
 keys in `src/stage.rs`. Run them with `mise run test`, which is
 `cargo test --all-features`: plain `cargo test` leaves the staging keys out and
-runs 73, one of which, the song rotation, runs only without the feature (the staging build always plays the theme). With all features it is 76. They open no window and play no
+runs 77, one of which, the song rotation, runs only without the feature (the staging build always plays the theme). With all features it is 80. They open no window and play no
 sound. Each test builds a `Game`, sets
 fields by hand to create a situation, calls one function and checks the result.
 
@@ -103,6 +103,8 @@ cases.
 | `moves_and_turns_are_reported_only_when_they_happen` | `Game::shift`, `Game::rotate` | A move refused by the wall pushes nothing. A sideways move, a move down and a kicked turn push `Moved` and `Rotated` with the right distances, in order. |
 
 | `a_key_press_that_cannot_move_is_reported` | `Game::sidestep`, `Game::rotate` | A press against the wall pushes `Blocked` and nothing else. A press with room pushes `Moved`. A turn with no room pushes `Blocked`. |
+| `a_refused_sideways_press_says_which_way_it_was_aimed` | `Game::sidestep` | A press against the left wall pushes `Blocked { dx: -1 }`, against the right wall `Blocked { dx: 1 }`. |
+| `a_touchdown_is_reported_once_and_not_again_when_a_move_restarts_the_delay` | `Game::gravity` | Nothing in the air; one `Landed` with the resting cells on contact; none for a slide along the floor; none for a hard drop; a second when a piece lifted off lands again. |
 | `only_a_row_fallen_with_down_held_is_a_soft_drop` | `Game::descend` | A row fallen by gravity pushes `Moved` alone. A row fallen with Down held pushes `Moved`, then `SoftDropped`. A piece on the floor locks instead, and a lock is not a soft drop. |
 
 ### Input and timing
@@ -133,6 +135,8 @@ tuning values. [Effects](effects.md) describes what they test.
 
 | Test | What it proves |
 | --- | --- |
+| `a_refused_move_leans_toward_the_obstacle_and_comes_back` | After `Blocked` the piece is drawn 3 units toward the wall, and under 0.5 after 0.1 s. A refused turn leans `BUMP_TURN` into the turn and comes back. |
+| `a_touchdown_lights_the_resting_cells_briefly_and_a_lock_takes_over` | `Landed` lights its cells for `TOUCH` and no longer. A lock that arrives meanwhile replaces the line with its own. |
 | `rows_above_a_clear_start_where_they_were_and_end_in_place` | After two rows are removed, a cell above them is first drawn two rows up, and at its real place once the collapse has finished. |
 | `rows_between_two_cleared_rows_come_down_by_one` | With rows removed above and below it, a row comes down by one and the rows above by two. A cell of the piece that survived is followed to its new row. |
 | `a_lock_during_a_clear_hurries_it_without_a_jump` | A lock 0.06, 0.13 or 0.22 s into a clear leaves the stack drawn exactly where it was, draws the new piece where it landed, brings the stack to its real place within four frames without ever moving it back up, and still lets every cleared cell break up once. |

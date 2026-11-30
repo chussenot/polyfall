@@ -1,7 +1,7 @@
 # Polyfall music and sound
 
 Scores for [sonomorph](https://github.com/chussenot/sonomorph)'s advanced engine:
-four of music, and fifteen sound effects in `sfx/`. The game plays them from
+four of music, and sixteen sound effects in `sfx/`. The game plays them from
 `assets/`: see "In the game" below.
 
 | Score | What | Length |

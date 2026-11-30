@@ -30,7 +30,7 @@ import sig
 
 EFFECT_PEAK = -3.0        # dBFS every effect file and the level-up are brought to
 MUSIC = ("title", "theme", "theme_french", "theme_punk", "level_up", "game_over")
-ORDER = ["soft_drop", "move_left", "move_right", "rotate", "blocked", "lock", "hard_drop",
+ORDER = ["soft_drop", "move_left", "move_right", "rotate", "blocked", "touch", "lock", "hard_drop",
          "clear_1", "clear_2", "clear_3", "clear_4", "clear_5", "pause", "resume", "new_game",
          "level_up", "game_over"]
 AUDIBLE = [315, 400, 500, 630, 800, 1000, 1250, 1600, 2000, 2500, 3150, 4000, 5000, 6300]   # Hz: what a laptop plays

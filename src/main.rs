@@ -42,6 +42,8 @@ const RAIL_W: f32 = 2.0;
 // colour of the piece, with a faint fill, so it is read at a glance and never taken for a piece.
 const LANDING_LINE: f32 = 0.85;
 const LANDING_FILL: f32 = 0.10;
+const WARM_LINE: f32 = 0.9; // and the brightness, then, of the line under its resting cells
+const WARM: f32 = 0.30; // the most white a resting piece takes on, just before it locks
 const SETTLED: f32 = 0.10; // how far a locked cell's colour moves toward the well: the falling piece is the brightest thing in it
 
 /// The colour of a cell once it is part of the stack: a little duller than in the hand.
@@ -65,8 +67,14 @@ enum Event {
     Moved { dx: i32, dy: i32 },
     /// The falling piece made a quarter turn, and was kicked by this many cells to fit.
     Rotated { dx: i32, dy: i32 },
-    /// A key press asked for a sideways move or a turn that had no room. Nothing moved.
-    Blocked,
+    /// A key press asked for a sideways move (`dx` is -1 or 1) or a turn (`dx` is 0) that had
+    /// no room. Nothing moved.
+    Blocked { dx: i32 },
+    /// The falling piece came to rest on the floor or the stack, by itself or under a soft
+    /// drop, and is not locked yet. `cells` are those of its cells that rest on something, as
+    /// (column, row) in the well. Once per touchdown: a move that restarts the lock delay does
+    /// not report it again. A hard drop reports `HardDropped` instead.
+    Landed { cells: Vec<(i32, i32)> },
     /// The row the piece has just fallen (reported by `Moved`) was the player's doing: Down is held.
     SoftDropped,
     /// The falling piece was dropped this many rows at once. `Locked` always follows.
@@ -228,11 +236,12 @@ struct Game {
     score: u32,
     lines: u32,
     fall: f32,
-    held: f32,   // seconds Left/Right has been held, for key repeat
-    ground: f32, // seconds the falling piece has rested on the stack or the floor
-    resets: u32, // times a move or turn on the ground has restarted `ground` for this piece
-    idle: f32,   // seconds of active play with no key pressed or held
-    best: u32,   // the best score before this game, from `best`; shown, never changed by play
+    held: f32,    // seconds Left/Right has been held, for key repeat
+    ground: f32,  // seconds the falling piece has rested on the stack or the floor
+    resets: u32,  // times a move or turn on the ground has restarted `ground` for this piece
+    landed: bool, // the piece's touchdown has been reported, and it has not left the ground since
+    idle: f32,    // seconds of active play with no key pressed or held
+    best: u32,    // the best score before this game, from `best`; shown, never changed by play
     over: bool,
     paused: bool,
     events: Vec<Event>, // what happened since `main` last took them; write-only for game logic
@@ -275,6 +284,7 @@ impl Game {
             held: 0.0,
             ground: 0.0,
             resets: 0,
+            landed: false,
             idle: 0.0,
             best: 0,
             over: false,
@@ -365,14 +375,14 @@ impl Game {
                 return;
             }
         }
-        self.events.push(Event::Blocked);
+        self.events.push(Event::Blocked { dx: 0 });
     }
 
     /// One column sideways, asked for by a key press. A press that cannot move is reported, so
     /// the key is answered either way; a held key that keeps pushing at a wall is not.
     fn sidestep(&mut self, dx: i32) {
         if !self.shift(dx, 0) {
-            self.events.push(Event::Blocked);
+            self.events.push(Event::Blocked { dx });
         }
     }
 
@@ -436,6 +446,7 @@ impl Game {
         self.fall = 0.0;
         self.ground = 0.0;
         self.resets = 0;
+        self.landed = false;
         self.piece = std::mem::replace(
             &mut self.next,
             std::mem::replace(&mut self.after, deal(&mut self.rng, &mut self.recent)),
@@ -509,6 +520,16 @@ impl Game {
     fn gravity(&mut self, dt: f32, soft: bool, moved: bool) {
         let p = &self.piece;
         if !self.fits(&p.cells, p.x, p.y + 1) {
+            if !self.landed {
+                self.landed = true;
+                let resting = p
+                    .cells
+                    .iter()
+                    .map(|&(cx, cy)| (p.x + cx, p.y + cy))
+                    .filter(|&(x, y)| y + 1 >= H || self.grid[(y + 1) as usize][x as usize] != 0)
+                    .collect();
+                self.events.push(Event::Landed { cells: resting });
+            }
             if moved && self.resets < LOCK_RESETS {
                 self.ground = 0.0;
                 self.resets += 1;
@@ -520,6 +541,7 @@ impl Game {
             return;
         }
         self.ground = 0.0;
+        self.landed = false;
         self.fall += dt;
         let interval = if soft {
             SOFT_INTERVAL
@@ -594,8 +616,29 @@ impl Game {
             draw_piece(p, behind, spin * 1.6, alpha(color, 0.2 * moving));
         }
         draw_piece(p, slide, spin, color);
-        if flash > 0.0 {
-            draw_piece(p, slide, spin, alpha(WHITE, flash));
+        // A resting piece warms toward white as its lock delay runs out, slowly at first: the
+        // last third of the delay is plainly hot. A move that restarts the delay cools it at
+        // once; when the restarts are spent it no longer cools. State, not an effect.
+        let heat = (self.ground / LOCK_DELAY).powi(2);
+        if flash + WARM * heat > 0.0 {
+            draw_piece(p, slide, spin, alpha(WHITE, flash + WARM * heat));
+        }
+        // The palest pieces have little white left to take on, so the same heat also shows
+        // where no colour can hide it: a line under every cell that rests on something.
+        if heat > 0.0 {
+            for &(cx, cy) in &p.cells {
+                let (x, y) = (p.x + cx, p.y + cy);
+                if y + 1 >= H || (y >= -1 && self.grid[(y + 1) as usize][x as usize] != 0) {
+                    let (left, floor) = (x as f32 * CELL, (y + 1) as f32 * CELL);
+                    draw_rectangle(
+                        left + 1.0,
+                        floor - 2.0,
+                        CELL - 2.0,
+                        2.0,
+                        alpha(WHITE, WARM_LINE * heat),
+                    );
+                }
+            }
         }
         fx.draw_over();
     }
@@ -1432,7 +1475,7 @@ mod tests {
             color: 1,
         };
         g.sidestep(-1); // the wall
-        assert_eq!(g.events, vec![Event::Blocked]);
+        assert_eq!(g.events, vec![Event::Blocked { dx: -1 }]);
         g.events.clear();
         g.sidestep(1);
         assert_eq!(g.events, vec![Event::Moved { dx: 1, dy: 0 }]);
@@ -1450,7 +1493,7 @@ mod tests {
             color: 1,
         };
         g.rotate();
-        assert_eq!(g.events, vec![Event::Blocked]);
+        assert_eq!(g.events, vec![Event::Blocked { dx: 0 }]);
     }
 
     #[test]
@@ -1507,6 +1550,67 @@ mod tests {
             assert!(locked(&g), "Down held: {soft}");
             assert_eq!((g.ground, g.resets), (0.0, 0)); // the next piece starts fresh
         }
+    }
+
+    #[test]
+    fn a_touchdown_is_reported_once_and_not_again_when_a_move_restarts_the_delay() {
+        let mut g = falling(1);
+        let landed = |g: &Game| {
+            g.events
+                .iter()
+                .filter(|e| matches!(e, Event::Landed { .. }))
+                .count()
+        };
+        play(&mut g, Input::default(), 0.5);
+        assert_eq!(landed(&g), 0); // still in the air
+        play(&mut g, Input::default(), 0.3);
+        assert_eq!(
+            g.events.last(),
+            Some(&Event::Landed {
+                cells: vec![(5, H - 1)]
+            })
+        );
+        // sliding along the floor restarts the delay but is not a second touchdown
+        g.update(
+            Input {
+                pressed: 1,
+                held: 1,
+                ..Input::default()
+            },
+            FRAME,
+        );
+        play(&mut g, Input::default(), 0.2);
+        assert_eq!(landed(&g), 1);
+        // a hard drop is its own event, never a touchdown
+        let mut g = falling(5);
+        g.update(
+            Input {
+                drop: true,
+                ..Input::default()
+            },
+            FRAME,
+        );
+        assert_eq!(landed(&g), 0);
+        // and the next piece, when it lands, reports its own
+        let mut g = falling(0);
+        play(&mut g, Input::default(), 0.1);
+        assert_eq!(landed(&g), 1);
+        g.piece.y -= 3; // lifted off: it will land again
+        play(&mut g, Input::default(), 2.5);
+        assert_eq!(landed(&g), 2);
+    }
+
+    #[test]
+    fn a_refused_sideways_press_says_which_way_it_was_aimed() {
+        let mut g = falling(5);
+        g.piece.x = 0;
+        g.sidestep(-1);
+        g.piece.x = W - 1;
+        g.sidestep(1);
+        assert_eq!(
+            g.events,
+            vec![Event::Blocked { dx: -1 }, Event::Blocked { dx: 1 }]
+        );
     }
 
     #[test]
@@ -1647,13 +1751,13 @@ mod tests {
         let mut g = bar_on_the_floor();
         g.resets = LOCK_RESETS;
         g.rotate();
-        assert_eq!(g.events, vec![Event::Blocked]);
+        assert_eq!(g.events, vec![Event::Blocked { dx: 0 }]);
         assert_eq!(g.piece.y, H - 1);
         // the step up never passes through a locked cell
         let mut g = bar_on_the_floor();
         g.grid[H as usize - 3][5] = 1; // right where the upright bar's top would go
         g.rotate();
-        assert_eq!(g.events, vec![Event::Blocked]);
+        assert_eq!(g.events, vec![Event::Blocked { dx: 0 }]);
     }
 
     #[test]
@@ -1691,7 +1795,7 @@ mod tests {
         g.grid[3][5] = 1; // in the upright bar's way, one row down and two
         g.resets = LOCK_RESETS; // and no step up either
         g.rotate();
-        assert_eq!(g.events, vec![Event::Blocked]);
+        assert_eq!(g.events, vec![Event::Blocked { dx: 0 }]);
     }
 
     #[test]
@@ -1745,7 +1849,7 @@ mod tests {
                     };
                     g.rotate();
                     floor += 1;
-                    floor_refused += (g.events[0] == Event::Blocked) as u32;
+                    floor_refused += (g.events[0] == Event::Blocked { dx: 0 }) as u32;
                 }
             }
         }
