@@ -19,6 +19,15 @@ nav:
       - Game state: reference/game-state.md
       - Tests: reference/tests.md
       - Limits and edge cases: reference/limits.md
+  - Game studio:
+      - Product audit: game-studio/PRODUCT_AUDIT.md
+      - Gameplay design: game-studio/GAMEPLAY_DESIGN.md
+      - Visual identity: game-studio/VISUAL_IDENTITY.md
+      - Game feel: game-studio/GAME_FEEL.md
+      - Audio direction: game-studio/AUDIO_DIRECTION.md
+      - QA findings: game-studio/QA_FINDINGS.md
+      - Decisions: game-studio/DECISIONS.md
+      - Roadmap: game-studio/IMPLEMENTATION_ROADMAP.md
 
 extra_javascript:
   - https://cdn.jsdelivr.net/npm/mermaid@10.9.1/dist/mermaid.min.js
