@@ -200,7 +200,8 @@ fits its slot.
 ### Key list
 
 Six rows, in this order: left and right `move`, up `rotate`, down `soft drop`,
-`Space` `hard drop`, `P` `pause`, `M` `mute`. R, Esc and F are not in the list.
+`Space` `hard drop`, `P` `pause`, `M` `mute` (`sound on` while sound is off: the
+only sign of it in a game, as on the title screen). R, Esc and F are not in the list.
 F, for less motion, is on the title screen and on the pause card.
 They appear only in the overlays.
 
