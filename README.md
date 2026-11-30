@@ -39,6 +39,9 @@ It exists for short breaks at a desk:
 | **Four rows at once** | **Level up** |
 | <img src="docs/assets/screens/clear.png" width="280" alt="Four rows clearing: the cells break into fragments while the score counts up"> | <img src="docs/assets/screens/levelup.png" width="280" alt="The level number rising to 2, highlighted, after a clear"> |
 | Cleared cells break up and the score counts up to its new value. | The level slides in, highlighted, and the music makes room for its cue. |
+| **Paused** | **Game over** |
+| <img src="docs/assets/screens/paused.png" width="280" alt="The game paused: the well dimmed under a card that says PAUSED, with the keys to resume, start again or go to the title"> | <img src="docs/assets/screens/over.png" width="280" alt="The end of a game: the stack dimmed from the top down under a card with the final score and NEW BEST"> |
+| P pauses, and so does leaving the keyboard for 8 seconds. | The song fades, the stack dims from the top, and the card shows the score. |
 
 How it works, how to run it and how to change it are in the [documentation](docs/index.md).
 

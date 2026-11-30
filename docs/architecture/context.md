@@ -61,6 +61,9 @@ All other `Conf` fields keep their default values.
 
 ## What does not exist
 
-The source has no mouse, touch or gamepad call, no file call and no network
-call. The player has no name or account. Score and game state live
-in memory and are lost when the window closes.
+The source has no mouse, touch or gamepad call and no network call. Its only
+file calls are in `src/best.rs`: it reads and writes one number, the best
+score, at `polyfall/best` in the user's data directory (`APPDATA` on Windows,
+`~/Library/Application Support` on macOS, `XDG_DATA_HOME` or
+`~/.local/share` elsewhere). The player has no name or account. Everything else
+lives in memory and is lost when the window closes.

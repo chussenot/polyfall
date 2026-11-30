@@ -186,14 +186,14 @@ built, and the game code does not refer to it.
   `source` names the functions, constants and files the page describes. Update
   the page when one of them changes.
 
-### Three source files
+### The source files
 
 The game and its tests are in `src/main.rs`. The visual effects and their tests
 are in the module `src/fx.rs`, the sound and its tests in the module
 `src/sound.rs`. The assets are the sounds in `assets/` and the two font files
 in `assets/fonts`, all compiled into the binary, and there are no
-configuration files. [Components](architecture/components.md) maps the three
-files. The small module `src/best.rs` reads and writes the best score, and
+configuration files. [Components](architecture/components.md) maps the
+three main files. The small module `src/best.rs` reads and writes the best score, and
 `src/title.rs` draws the title screen, `src/ui.rs` holds the type (labels,
 numbers and key caps) and `src/tile.rs` draws a cell.
 
