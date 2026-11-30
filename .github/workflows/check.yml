@@ -1,0 +1,61 @@
+# What `mise run check` runs, on every pull request and every push to master, so a change that
+# breaks it cannot be merged unseen. The toolchain comes from rust-toolchain.toml.
+name: check
+
+on:
+  pull_request:
+  push:
+    branches: [master]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  linux:
+    name: lint, test, docs, sound files (Linux)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: ALSA headers for macroquad's audio feature
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libasound2-dev
+      - name: Toolchain from rust-toolchain.toml
+        run: rustup show active-toolchain || rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+      - name: Format
+        run: cargo fmt --check
+      - name: Clippy, all features
+        run: cargo clippy --all-targets --all-features -- -D warnings
+      - name: Clippy, the game as shipped
+        run: cargo clippy --all-targets -- -D warnings
+      - name: Tests, all features
+        run: cargo test --all-features
+      - name: Tests, the game as shipped
+        run: cargo test
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Documentation and sound-check tools
+        run: pip install mkdocs==1.6.1 numpy
+      - name: Documentation
+        run: mkdocs build --strict
+      - name: Sound files and headroom
+        run: python3 tools/sound/bench.py check
+
+  build:
+    name: build (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Toolchain from rust-toolchain.toml
+        run: rustup show active-toolchain || rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+      - name: Release build
+        run: cargo build --release
