@@ -8,7 +8,9 @@ source:
 
 # Next iteration roadmap
 
-**Status: proposed, awaiting the author's approval.** One item is one pull
+**Status: approved by the author on 30 November 2026, with the default answer
+to every decision in [Studio decisions](STUDIO_DECISIONS.md#decisions-requiring-the-author):
+the first release is for Linux only.** One item is one pull
 request. Every rules change gets a regression test; every visual change gets
 before and after captures; every PR passes `mise run check` and updates the
 pages it makes stale.
