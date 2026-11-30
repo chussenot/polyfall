@@ -26,6 +26,7 @@ source:
   - Game::draw_overlay
   - Game::landing_y
   - draw_piece
+  - Type
 ---
 
 # Rendering and layout
@@ -38,8 +39,9 @@ move, resize or recolour anything on screen.
 The window is split in two: the well on the left, 360 units wide, and the side
 panel on the right, 200 units wide. Each frame is drawn from nothing, back to
 front: background, well, side panel, then overlays on top of the well.
-Everything is a rectangle or a line of text. There are no images and no custom
-fonts.
+Everything is a rectangle, a triangle or a line of text. There are no images.
+The text is set in one typeface, Barlow, in two weights, compiled into the
+binary; see [Type](#type).
 
 This page gives the resting picture: what is on screen when nothing is moving.
 [Effects](effects.md) describes what is added for a short time after an event.
@@ -130,25 +132,30 @@ moves in the same frame as the key.
 
 | Element | x | y | Size | Colour |
 | --- | --- | --- | --- | --- |
-| Label `SCORE` | 380 | 34 | 16 | `DIM` |
-| Score, as given by `Fx::score` | 380 | 74 | 48 | `TEXT`, plus `Fx::score_tint` |
-| Gain `+<points>`, for 1 s after scoring | right edge at 540 | 34 | 16 | `ACCENT` |
-| `BEST <n>`: the larger of the saved best and the score | 380 | 94 | 14 | `DIM` |
-| Label `LINES` | 380 | 112 | 16 | `DIM` |
-| Rows removed (`lines`) | 380 | 140 | 28 | `TEXT` |
-| Label `LEVEL` | 460 | 112 | 16 | `DIM` |
-| Level (`level() + 1`) | 460 | 140 | 28 | `TEXT`, plus the [level highlight](#level-highlight) |
-| Label `NEXT` | 380 | 182 | 16 | `DIM` |
-| Slot for `next` | 380 | 192 | 160 by 160 | See below |
-| Label `THEN` | 380 | 392 | 14 | `DIM` |
-| Slot for `after` | 380 | 402 | 80 by 80 | See below |
-| Key list, 5 rows | 380 and 476 | 522, then 24 more per row | 18 | Key in `TEXT`, action in `DIM` |
+| Label `SCORE` | 380 | 30 | 13, capitals | `DIM` |
+| Score, as given by `Fx::score` | 380 | 74 | 46; 40 or 34 when it would pass 160 units | `TEXT`, plus `Fx::score_tint` |
+| Gain `+<points>`, for 1 s after scoring | right edge at 540 | 32, rising | `Fx::gain` | `ACCENT` |
+| Label `BEST`, then the larger of the saved best and the score | 380 | 97 | 13, capitals; the number 16 | `FAINT`; the number `DIM` |
+| Hairline | 380 | 108 | 160 by 1 | `LINE` |
+| Label `LINES` | 380 | 126 | 13, capitals | `DIM` |
+| Rows removed (`lines`) | 380 | 154 | 28 | `TEXT` |
+| Label `LEVEL` | 460 | 126 | 13, capitals | `DIM` |
+| Level (`level() + 1`) | 460 | 154 | 28 | `TEXT`, plus the [level highlight](#level-highlight) |
+| Ten pips: the rows cleared toward the next level (`lines % 10`) | 460, then 8 more per pip | 162 | 6 by 3 each | `ACCENT` for rows cleared, `LINE` for the rest |
+| Label `NEXT` | 380 | 186 | 13, capitals | `DIM` |
+| Slot for `next` | 380 | 194 | 160 by 160 | See below |
+| Label `THEN` | 380 | 384 | 13, capitals | `FAINT` |
+| Slot for `after` | 380 | 392 | 80 by 80 | See below |
+| Key list, 6 rows | caps from 380, action at 456 | tops at 506, then 25 more per row | caps 20 high, action 15 | See [Key caps](#key-caps) |
+
+The score is the largest thing in the panel, the next piece the largest shape.
+Seven digits fit: a score that would pass the panel's 160 units is drawn at 40,
+then 34.
 
 ### Upcoming pieces
 
 Each of the two upcoming pieces is drawn in a square slot: a `WELL` square with
-a `DIM` outline 2 units thick. The piece is centred in its slot in both
-directions.
+a `LINE` outline. The piece is centred in its slot in both directions.
 
 | Piece | Label | Slot side | Cell size |
 | --- | --- | --- | --- |
@@ -160,9 +167,32 @@ fits its slot.
 
 ### Key list
 
-Five rows, in this order: `Left/Right` `move`, `Up` `rotate`, `Down`
-`soft drop`, `Space` `hard drop`, `P` `pause`. R is not in the list. It appears
-only in the overlays.
+Six rows, in this order: left and right `move`, up `rotate`, down `soft drop`,
+`Space` `hard drop`, `P` `pause`, `M` `mute`. R and Esc are not in the list.
+They appear only in the overlays.
+
+### Key caps
+
+A key is drawn as a cap (`Type::key`): a `WELL` rectangle 20 units high with a
+`RAIL` outline, as wide as its name plus 12 units and at least 20. The name is
+in `TEXT` at size 13. The four arrow keys are triangles, not words, so the list
+reads without knowing the name of a key. What the key does follows in `DIM` at
+size 15.
+
+## Type
+
+`src/ui.rs` holds the type. `Type::load` reads two weights of Barlow from
+`assets/fonts` at compile time (`include_bytes!`), so the game still ships as
+one file.
+
+| Function | Weight | Used for |
+| --- | --- | --- |
+| `Type::text` | Medium | Sentences, key names, what a key does. |
+| `Type::caps` | Medium | Labels and headings in capitals, drawn letter by letter with `TRACK` (1.5 units) between them. |
+| `Type::number` | SemiBold | Numbers and the name on the title screen. Each digit is centred in a slot as wide as a `0`, so a number that counts up keeps its width and does not shiver. |
+
+`Type::width`, `caps_width` and `number_width` measure the same three, for
+centring and right alignment. Nothing in `ui.rs` knows about the game.
 
 ## Colours
 
@@ -175,7 +205,9 @@ All colours are constants built with `Color::new(r, g, b, a)`.
 | `GUIDE` | 1.0, 1.0, 1.0, 0.025 | Tint on every second column. |
 | `RAIL` | 0.263, 0.278, 0.349, 1.0 | The right edge of the well, `RAIL_W` (2 units) wide. Without it an empty last column reads as part of the side panel, and a row that lacks only that column looks full. |
 | `TEXT` | 0.925, 0.933, 0.957, 1.0 | Numbers, key names, main overlay lines. |
-| `DIM` | 0.639, 0.663, 0.737, 1.0 | Labels, action names, outlines. |
+| `DIM` | 0.639, 0.663, 0.737, 1.0 | Labels, action names. |
+| `FAINT` | 0.486, 0.510, 0.596, 1.0 | The quietest labels: `BEST`, `THEN`. |
+| `LINE` | 0.173, 0.184, 0.239, 1.0 | Hairlines, slot outlines, empty pips. |
 | `COLORS[0]` | 0.275, 0.439, 0.894, 1.0 | Pieces of 3 cells (cobalt). |
 | `COLORS[1]` | 0.933, 0.518, 0.251, 1.0 | Pieces of 4 cells (ember). |
 | `COLORS[2]` | 0.965, 0.941, 0.863, 1.0 | Pieces of 5 cells (bone). |
@@ -200,28 +232,26 @@ locked cell keeps the colour of its piece.
 
 ### Pause and game-over overlay
 
-It is drawn when the game is over or paused.
+It is drawn when the game is over or paused: a veil over the well, then a card.
 
-| State | Line 1 | Line 2 | Line 3 |
-| --- | --- | --- | --- |
-| Over | `Game over` | `Score <score>` | `R  new game` |
-| Paused | `Paused` | `P  resume` | `R  new game` |
-
-- `BG` at alpha `0.7` dims the well, drawn as one rectangle per row. The side
+- `BG` at alpha `0.72` dims the well, drawn as one rectangle per row. The side
   panel is not dimmed.
-- A box of 260 by 150 is centred in the well, with its top left corner at
-  (50, 255). It is filled with `BG` and outlined in `DIM`, 2 units thick.
-- Each line is centred in the well with `measure_text`.
+- The card is 280 by 190 with its top left corner at (40, 235). It is filled
+  with `BG` and outlined in `RAIL`, with a strip of `ACCENT` 3 units high along
+  its top.
+- Everything in it is centred on the middle of the well.
 - A pause shows all of this at once. At the end of a game the final state is
-  held, the rows dim from the top down and the box fades in. `Fx::over_dim`
+  held, the rows dim from the top down and the card fades in. `Fx::over_dim`
   and `Fx::over_box` give the progress. See
   [Effects](effects.md#game-over).
 
-| Line | y below the top of the box | Size | Colour |
-| --- | --- | --- | --- |
-| 1 | 52 | 40 | `TEXT` |
-| 2 | 92 | 24 | `TEXT` |
-| 3 | 124 | 20 | `DIM` |
+| y below the top of the card | Over | Paused |
+| --- | --- | --- |
+| 34 (baseline) | `GAME OVER`, capitals 14, `DIM` | `PAUSED`, capitals 14, `DIM` |
+| 78 (top of the caps) | | `P` `resume` |
+| 94 (baseline) | The score, size 52, `TEXT` | |
+| 122 (baseline) | `NEW BEST` in `ACCENT` when the score passes the saved best; else `BEST <n>` in `FAINT`; nothing when there is no best yet | |
+| 150 (top of the caps) | `R` `new game`, `Esc` `title` | `R` `new game`, `Esc` `title` |
 
 ## Level highlight
 

@@ -86,6 +86,7 @@ The game plays 22 sounds, compiled into the binary with `include_bytes!`:
 | --- | --- | --- |
 | `assets/*.ogg`, 6 files | The title theme, the three game songs, the level-up cue and the game-over cue. | `audio/*.score`, written by `audio/compose.py`, `french.py` and `punk.py` |
 | `assets/sfx/*.wav`, 16 files | The sound effects. | `audio/sfx/*.score`, written by `audio/sfx.py` |
+| `assets/fonts/Barlow-*.ttf`, 2 files | The typeface, Medium and SemiBold. | Barlow by Jeremy Tribby, unchanged, under the SIL Open Font Licence 1.1 (`assets/fonts/OFL.txt`) |
 
 `mise run audio` renders them all; it needs `sonomorph-render` and ffmpeg, and
 `audio/README.md` says how to install the first. The rendered files are
@@ -141,7 +142,8 @@ the keyboard and passes the values in. Follow the same pattern for new logic.
 
 Only these functions call drawing, time or input functions, and none of them is
 tested: `main`, `Input::read`, `Game::draw`, `Game::draw_well`,
-`Game::draw_panel`, `Game::draw_overlay`, `draw_piece`, `Fx::draw_under`,
+`Game::draw_panel`, `Game::draw_overlay`, `draw_piece`, everything in `Type`,
+`Title::draw`, `Fx::draw_under`,
 `Fx::draw_clear` and `Fx::draw_over`. `Game::update(input, dt)` reads neither:
 `main` reads the keyboard into an `Input`, cuts the frame time to `MAX_DT`
 (`0.1` s, so a stalled window does not play seconds at once) and passes both
@@ -188,10 +190,12 @@ built, and the game code does not refer to it.
 
 The game and its tests are in `src/main.rs`. The visual effects and their tests
 are in the module `src/fx.rs`, the sound and its tests in the module
-`src/sound.rs`. The only assets are the sounds in `assets/`, and there are no
+`src/sound.rs`. The assets are the sounds in `assets/` and the two font files
+in `assets/fonts`, all compiled into the binary, and there are no
 configuration files. [Components](architecture/components.md) maps the three
 files. The small module `src/best.rs` reads and writes the best score, and
-`src/title.rs` draws the title screen.
+`src/title.rs` draws the title screen, and `src/ui.rs` holds the type: labels,
+numbers and key caps.
 
 A fourth file, `src/stage.rs`, is not part of the game as shipped. See
 [The sound bench](#the-sound-bench).

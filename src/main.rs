@@ -6,9 +6,11 @@ mod sound;
 #[cfg(feature = "stage")]
 mod stage;
 mod title;
+mod ui;
 use fx::{alpha, ease_out, Fx};
 use sound::{Cue, Desk, Speakers};
 use title::Title;
+use ui::{Key, Type};
 
 const W: i32 = 12;
 const H: i32 = 22;
@@ -38,8 +40,10 @@ const GUIDE: Color = Color::new(1.0, 1.0, 1.0, 0.025); // tint on every other co
 /// a row that lacks only that column looks full.
 const RAIL: Color = Color::new(0.263, 0.278, 0.349, 1.0);
 const RAIL_W: f32 = 2.0;
-// The landing outline is the main aid in a game of shapes not seen before: nearly the full
-// colour of the piece, with a faint fill, so it is read at a glance and never taken for a piece.
+const LINE: Color = Color::new(0.173, 0.184, 0.239, 1.0); // hairlines, slot outlines, empty pips
+const FAINT: Color = Color::new(0.486, 0.510, 0.596, 1.0); // the quietest labels: BEST, THEN
+                                                           // The landing outline is the main aid in a game of shapes not seen before: nearly the full
+                                                           // colour of the piece, with a faint fill, so it is read at a glance and never taken for a piece.
 const LANDING_LINE: f32 = 0.85;
 const LANDING_FILL: f32 = 0.10;
 const WARM_LINE: f32 = 0.9; // and the brightness, then, of the line under its resting cells
@@ -556,7 +560,7 @@ impl Game {
         }
     }
 
-    fn draw(&self, fx: &Fx) {
+    fn draw(&self, fx: &Fx, ty: &Type) {
         // fixed logical view: miniquad shrinks the logical screen on scaled displays, which cropped the layout
         let view = |down: f32| {
             set_camera(&Camera2D::from_display_rect(Rect::new(
@@ -570,8 +574,8 @@ impl Game {
         view(fx.kick_px()); // an impact knocks the well down a few units; the side panel stays put
         self.draw_well(fx);
         view(0.0);
-        self.draw_panel(fx);
-        self.draw_overlay(fx);
+        self.draw_panel(fx, ty);
+        self.draw_overlay(fx, ty);
     }
 
     /// The well, the locked blocks and the falling piece, with their effects in between.
@@ -643,56 +647,71 @@ impl Game {
         fx.draw_over();
     }
 
-    /// Everything right of the well: score, next piece, key list.
-    fn draw_panel(&self, fx: &Fx) {
+    /// Everything right of the well, in the order it matters: the score, the best, lines and
+    /// level, the next piece, the one after, the keys.
+    fn draw_panel(&self, fx: &Fx, ty: &Type) {
         let px = W as f32 * CELL + 20.0;
-        draw_text("SCORE", px, 34.0, 16.0, DIM);
+        let label = |s: &str, x: f32, y: f32, color: Color| {
+            ty.caps(s, x, y, ui::LABEL, color, ui::TRACK);
+        };
+        label("SCORE", px, 30.0, DIM);
         if let Some((points, color, rise, size)) = fx.gain() {
             let gain = format!("+{points}");
-            let w = measure_text(&gain, None, size, 1.0).width;
-            draw_text(&gain, px + 160.0 - w, 34.0 - rise, size as f32, color);
+            let w = ty.number_width(&gain, size);
+            ty.number(&gain, px + 160.0 - w, 32.0 - rise, size, color);
         }
         let score = fx.score(self.score).to_string();
-        draw_text(&score, px, 74.0, 48.0, TEXT);
-        draw_text(&score, px, 74.0, 48.0, fx.score_tint());
-        let best = self.best.max(self.score);
-        draw_text(format!("BEST {best}"), px, 94.0, 14.0, DIM);
-        draw_text("LINES", px, 112.0, 16.0, DIM);
-        draw_text(self.lines.to_string(), px, 140.0, 28.0, TEXT);
-        draw_text("LEVEL", px + 80.0, 112.0, 16.0, DIM);
+        // six digits fit the panel at full size; a longer score steps down rather than clip
+        let size = [46, 40, 34]
+            .into_iter()
+            .find(|&size| ty.number_width(&score, size) <= 160.0)
+            .unwrap_or(30);
+        ty.number(&score, px, 74.0, size, TEXT);
+        ty.number(&score, px, 74.0, size, fx.score_tint());
+        let best = self.best.max(self.score).to_string();
+        let w = ty.caps("BEST", px, 97.0, ui::LABEL, FAINT, ui::TRACK);
+        ty.number(&best, px + w + 8.0, 97.0, 16, DIM);
+        draw_rectangle(px, 108.0, 160.0, 1.0, LINE);
+
+        label("LINES", px, 126.0, DIM);
+        ty.number(&self.lines.to_string(), px, 154.0, 28, TEXT);
+        label("LEVEL", px + 80.0, 126.0, DIM);
         // the old number leaves upward while the new one comes in from below, highlighted
         let level = (self.level() + 1).to_string();
         let since = fx.levelled();
         let arrived = ease_out(since / fx::LEVEL_SLIDE);
-        let (lx, ly) = (px + 80.0, 140.0 + 12.0 * (1.0 - arrived));
+        let (lx, ly) = (px + 80.0, 154.0 + 12.0 * (1.0 - arrived));
         if arrived < 1.0 {
             let old = self.level().to_string();
-            draw_text(
+            ty.number(
                 &old,
                 lx,
-                140.0 - 12.0 * arrived,
-                28.0,
+                154.0 - 12.0 * arrived,
+                28,
                 alpha(TEXT, 1.0 - arrived),
             );
         }
-        draw_text(&level, lx, ly, 28.0, alpha(TEXT, arrived));
+        ty.number(&level, lx, ly, 28, alpha(TEXT, arrived));
         let glow = ((GLOW - since) / GLOW_FADE).clamp(0.0, 1.0);
-        draw_text(&level, lx, ly, 28.0, alpha(ACCENT, glow * arrived));
-        // one line under the number, widening as it fades
+        ty.number(&level, lx, ly, 28, alpha(ACCENT, glow * arrived));
+        // ten pips under the level: the rows cleared toward the next one
+        let done = (self.lines % 10) as usize;
+        for pip in 0..10 {
+            let color = if pip < done { ACCENT } else { LINE };
+            draw_rectangle(lx + pip as f32 * 8.0, 162.0, 6.0, 3.0, color);
+        }
+        // one line over the pips, widening as it fades, when the level rises
         let pulse = since / 0.6;
         if pulse < 1.0 {
-            let (w, grow) = (
-                measure_text(&level, None, 28, 1.0).width,
-                14.0 * ease_out(pulse),
-            );
+            let grow = 14.0 * ease_out(pulse);
             let line = alpha(ACCENT, 0.8 * (1.0 - pulse).powi(2));
-            draw_rectangle(lx - grow, 148.0, w + 2.0 * grow, 2.0, line);
+            draw_rectangle(lx - grow, 162.0, 78.0 + 2.0 * grow, 3.0, line);
         }
 
         // a fixed square slot per upcoming piece; the piece (at most 5 cells either way) is centred in it
         let preview = |p: &Piece, by: f32, side: f32, cell: f32| {
             draw_rectangle(px, by, side, side, WELL);
-            draw_rectangle_lines(px, by, side, side, 2.0, DIM);
+            draw_rectangle_lines(px, by, side, side, 2.0, LINE);
             let span = |f: fn(&(i32, i32)) -> i32| {
                 let (lo, hi) = (
                     p.cells.iter().map(f).min().unwrap(),
@@ -712,50 +731,30 @@ impl Game {
                 );
             }
         };
-        draw_text("NEXT", px, 182.0, 16.0, DIM);
-        preview(&self.next, 192.0, 160.0, CELL);
-        draw_text("THEN", px, 392.0, 14.0, DIM);
-        preview(&self.after, 402.0, 80.0, CELL / 2.0);
+        label("NEXT", px, 186.0, DIM);
+        preview(&self.next, 194.0, 160.0, CELL);
+        label("THEN", px, 384.0, FAINT);
+        preview(&self.after, 392.0, 80.0, CELL / 2.0);
 
-        let keys = [
-            ("Left/Right", "move"),
-            ("Up", "rotate"),
-            ("Down", "soft drop"),
-            ("Space", "hard drop"),
-            ("P", "pause"),
-            ("M", "mute"),
+        let keys: [(&[Key], &str); 6] = [
+            (&[Key::Left, Key::Right], "move"),
+            (&[Key::Up], "rotate"),
+            (&[Key::Down], "soft drop"),
+            (&[Key::Name("Space")], "hard drop"),
+            (&[Key::Name("P")], "pause"),
+            (&[Key::Name("M")], "mute"),
         ];
-        for (i, (key, action)) in keys.iter().enumerate() {
-            let y = 522.0 + i as f32 * 24.0;
-            draw_text(key, px, y, 18.0, TEXT);
-            draw_text(action, px + 96.0, y, 18.0, DIM);
+        for (i, (caps, action)) in keys.iter().enumerate() {
+            ty.key_row(caps, action, px, 506.0 + i as f32 * 25.0, 1.0);
         }
     }
 
-    /// Drawn last, over the well: the paused / game-over panel.
-    fn draw_overlay(&self, fx: &Fx) {
-        let well_w = W as f32 * CELL;
-        let lines = if self.over {
-            [
-                "Game over".to_string(),
-                if self.score > self.best {
-                    format!("New best {}", self.score)
-                } else if self.best == 0 {
-                    format!("Score {}", self.score)
-                } else {
-                    format!("Score {}  best {}", self.score, self.best)
-                },
-                "R  new game    Esc  title".to_string(),
-            ]
-        } else if self.paused {
-            [
-                "Paused".to_string(),
-                "P  resume".to_string(),
-                "R  new game    Esc  title".to_string(),
-            ]
-        } else {
+    /// Drawn last, over the well: the card that names a pause or the end of a game.
+    fn draw_overlay(&self, fx: &Fx, ty: &Type) {
+        if !self.over && !self.paused {
             return;
-        };
+        }
+        let well_w = W as f32 * CELL;
         // a pause is instant; the end of a game is held, dimmed from the top down, then named
         let (dim, shown): (&dyn Fn(usize) -> f32, f32) = if self.over {
             (&|row| fx.over_dim(row), fx.over_box())
@@ -763,31 +762,42 @@ impl Game {
             (&|_| 1.0, 1.0)
         };
         for row in 0..H as usize {
-            let veil = alpha(BG, 0.7 * dim(row));
+            let veil = alpha(BG, 0.72 * dim(row));
             draw_rectangle(0.0, row as f32 * CELL, well_w, CELL, veil);
         }
         if shown == 0.0 {
             return;
         }
-        let (w, h) = (260.0, 150.0);
-        let (x, y) = (
-            (well_w - w) / 2.0,
-            (VIEW_H - h) / 2.0 + 10.0 * (1.0 - shown),
-        );
+        let (w, h) = (280.0, 190.0);
+        let (x, y) = ((well_w - w) / 2.0, 235.0 + 10.0 * (1.0 - shown));
+        let cx = well_w / 2.0;
         draw_rectangle(x, y, w, h, alpha(BG, shown));
-        draw_rectangle_lines(x, y, w, h, 2.0, alpha(DIM, shown));
-        for (line, (dy, size, color)) in
-            lines
-                .iter()
-                .zip([(52.0, 40.0, TEXT), (92.0, 24.0, TEXT), (124.0, 20.0, DIM)])
-        {
-            let tw = measure_text(line, None, size as u16, 1.0).width;
-            draw_text(line, (well_w - tw) / 2.0, y + dy, size, alpha(color, shown));
+        draw_rectangle_lines(x, y, w, h, 2.0, alpha(RAIL, shown));
+        draw_rectangle(x, y, w, 3.0, alpha(ACCENT, shown));
+        let centred = |s: &str, y: f32, color: Color| {
+            let tw = ty.caps_width(s, 14, ui::TRACK);
+            ty.caps(s, cx - tw / 2.0, y, 14, alpha(color, shown), ui::TRACK);
+        };
+        let foot = [(Key::Name("R"), "new game"), (Key::Name("Esc"), "title")];
+        if self.over {
+            centred("GAME OVER", y + 34.0, DIM);
+            let score = self.score.to_string();
+            let tw = ty.number_width(&score, 52);
+            ty.number(&score, cx - tw / 2.0, y + 94.0, 52, alpha(TEXT, shown));
+            // `best` is the best before this game, until the game is left
+            if self.score > self.best {
+                centred("NEW BEST", y + 122.0, ACCENT);
+            } else if self.best > 0 {
+                centred(&format!("BEST {}", self.best), y + 122.0, FAINT);
+            }
+        } else {
+            centred("PAUSED", y + 34.0, DIM);
+            ty.key_line(&[(Key::Name("P"), "resume")], cx, y + 78.0, shown);
         }
+        ty.key_line(&foot, cx, y + 150.0, shown);
     }
 }
 
-/// The falling piece, `slide` view units from its real cells and turned by `spin` around its pivot.
 fn draw_piece(p: &Piece, slide: Vec2, spin: f32, color: Color) {
     let pivot = vec2(p.x as f32 + 0.5, p.y as f32 + 0.5) * CELL + slide;
     for &(cx, cy) in &p.cells {
@@ -869,6 +879,7 @@ async fn main() {
     } else {
         Screen::Title
     };
+    let ty = Type::load();
     let mut title = Title::default();
     let mut game = Game::new();
     game.best = keep(0);
@@ -910,7 +921,7 @@ async fn main() {
                 title.tick(dt);
                 desk.frame(false, dt);
                 speakers.obey(desk.orders());
-                title.draw(game.best, speakers.muted());
+                title.draw(game.best, speakers.muted(), &ty);
                 next_frame().await;
                 continue;
             }
@@ -955,7 +966,7 @@ async fn main() {
         if !game.paused {
             fx.tick(dt); // a pause freezes effects with the game; the end does not
         }
-        game.draw(&fx);
+        game.draw(&fx, &ty);
         next_frame().await
     }
 }

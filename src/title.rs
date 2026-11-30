@@ -4,6 +4,7 @@
 //! It only draws. `main` reads the keys and owns the music; nothing here touches a game.
 
 use crate::fx::{alpha, ease_out};
+use crate::ui::{self, Key, Type};
 use crate::{
     random_piece, Piece, Rng, BG, CELL, COLORS, DIM, GUIDE, PANEL, RAIL, RAIL_W, TEXT, VIEW_H, W,
     WELL,
@@ -62,7 +63,7 @@ impl Title {
         });
     }
 
-    pub fn draw(&self, best: u32, muted: bool) {
+    pub fn draw(&self, best: u32, muted: bool, ty: &Type) {
         set_camera(&Camera2D::from_display_rect(Rect::new(
             0.0,
             VIEW_H,
@@ -87,44 +88,40 @@ impl Title {
         // the name, one colour per letter, cycling through the three piece colours
         let shown = ease_out((self.t / FADE_IN).min(1.0));
         let name = "POLYFALL";
-        let size = 64u16;
-        let width = measure_text(name, None, size, 1.0).width;
+        let size = 60u16;
+        let width = ty.number_width(name, size);
         let (mut x, y) = ((well_w - width) / 2.0, VIEW_H * 0.38 + 12.0 * (1.0 - shown));
         draw_rectangle(0.0, y - 70.0, well_w, 100.0, alpha(BG, 0.75 * shown));
+        let mut one = [0u8; 4];
         for (i, letter) in name.chars().enumerate() {
-            let s = letter.to_string();
-            draw_text(&s, x, y, size as f32, alpha(COLORS[i % 3], shown));
-            x += measure_text(&s, None, size, 1.0).width;
+            let s: &str = letter.encode_utf8(&mut one);
+            ty.number(s, x, y, size, alpha(COLORS[i % 3], shown));
+            x += ty.number_width(s, size);
         }
         let tag = "random shapes, one well";
-        let tw = measure_text(tag, None, 20, 1.0).width;
-        draw_text(tag, (well_w - tw) / 2.0, y + 22.0, 20.0, alpha(DIM, shown));
+        let tw = ty.width(tag, 17);
+        ty.text(tag, (well_w - tw) / 2.0, y + 24.0, 17, alpha(DIM, shown));
 
         // the call to play pulses gently, so the eye finds it
-        let call = "Enter  play";
         let pulse = 0.65 + 0.35 * (self.t * 2.4).sin().abs();
-        let cw = measure_text(call, None, 28, 1.0).width;
-        draw_text(
-            call,
-            (well_w - cw) / 2.0,
-            VIEW_H * 0.62,
-            28.0,
-            alpha(TEXT, pulse * shown),
-        );
+        let (cy, a) = (VIEW_H * 0.62, pulse * shown);
+        let word = ty.width("play", 22);
+        let left = (well_w - (46.0 + 8.0 + word)) / 2.0;
+        draw_rectangle(0.0, cy - 26.0, well_w, 40.0, alpha(BG, 0.75 * shown));
+        let cap = ty.key(Key::Name("Enter"), left, cy - 16.0, a);
+        ty.text("play", left + cap + 8.0, cy, 22, alpha(TEXT, a));
 
         // the panel: the best score and the keys
         let px = well_w + 20.0;
-        draw_text("BEST", px, 34.0, 16.0, DIM);
-        draw_text(best.to_string(), px, 74.0, 48.0, TEXT);
+        ty.caps("BEST", px, 30.0, ui::LABEL, DIM, ui::TRACK);
+        ty.number(&best.to_string(), px, 74.0, 46, TEXT);
         let keys = [
-            ("Enter", "play"),
-            ("M", if muted { "sound on" } else { "mute" }),
-            ("Esc", "quit"),
+            (Key::Name("Enter"), "play"),
+            (Key::Name("M"), if muted { "sound on" } else { "mute" }),
+            (Key::Name("Esc"), "quit"),
         ];
-        for (i, (key, action)) in keys.iter().enumerate() {
-            let y = 522.0 + i as f32 * 24.0;
-            draw_text(key, px, y, 18.0, TEXT);
-            draw_text(action, px + 96.0, y, 18.0, DIM);
+        for (i, &(key, action)) in keys.iter().enumerate() {
+            ty.key_row(&[key], action, px, 581.0 + i as f32 * 25.0, 1.0);
         }
     }
 }

@@ -42,4 +42,5 @@ It exists for short breaks at a desk:
 
 How it works, how to run it and how to change it are in the [documentation](docs/index.md).
 
-Polyfall is released under the [MIT licence](LICENSE).
+Polyfall is released under the [MIT licence](LICENSE). The typeface, Barlow, is under the
+[SIL Open Font Licence](assets/fonts/OFL.txt).
