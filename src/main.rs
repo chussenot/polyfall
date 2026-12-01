@@ -693,14 +693,16 @@ impl Game {
         // the old number leaves upward while the new one comes in from below, highlighted
         let level = (self.level() + 1).to_string();
         let since = fx.levelled();
+        // with less motion the new number fades in where it stands instead of sliding up
         let arrived = ease_out(since / fx::LEVEL_SLIDE);
-        let (lx, ly) = (px + 80.0, 154.0 + 12.0 * (1.0 - arrived));
+        let travel = if fx.still() { 0.0 } else { 12.0 };
+        let (lx, ly) = (px + 80.0, 154.0 + travel * (1.0 - arrived));
         if arrived < 1.0 {
             let old = self.level().to_string();
             ty.number(
                 &old,
                 lx,
-                154.0 - 12.0 * arrived,
+                154.0 - travel * arrived,
                 28,
                 alpha(TEXT, 1.0 - arrived),
             );
@@ -717,7 +719,11 @@ impl Game {
         // one line over the pips, widening as it fades, when the level rises
         let pulse = since / 0.6;
         if pulse < 1.0 {
-            let grow = 14.0 * ease_out(pulse);
+            let grow = if fx.still() {
+                0.0
+            } else {
+                14.0 * ease_out(pulse)
+            };
             let line = alpha(ACCENT, 0.8 * (1.0 - pulse).powi(2));
             draw_rectangle(lx - grow, 162.0, 78.0 + 2.0 * grow, 3.0, line);
         }
@@ -777,7 +783,8 @@ impl Game {
             return;
         }
         let (w, h) = (280.0, 190.0);
-        let (x, y) = ((well_w - w) / 2.0, 235.0 + 10.0 * (1.0 - shown));
+        let rise = if fx.still() { 0.0 } else { 10.0 };
+        let (x, y) = ((well_w - w) / 2.0, 235.0 + rise * (1.0 - shown));
         let cx = well_w / 2.0;
         draw_rectangle(x, y, w, h, alpha(BG, shown));
         draw_rectangle_lines(x, y, w, h, 2.0, alpha(RAIL, shown));
@@ -801,6 +808,12 @@ impl Game {
         } else {
             centred("PAUSED", y + 34.0, DIM);
             ty.key_line(&[(Key::Name("P"), "resume")], cx, y + 78.0, shown);
+            let motion = if fx.still() {
+                "full motion"
+            } else {
+                "less motion"
+            };
+            ty.key_line(&[(Key::Name("F"), motion)], cx, y + 108.0, shown);
         }
         ty.key_line(&foot, cx, y + 150.0, shown);
     }
@@ -874,6 +887,9 @@ async fn main() {
         best::file()
     };
     let mut best = best::load(best_file.as_deref());
+    // less motion, chosen with F and kept like the best score (never by a staged build)
+    let motion_file = best_file.as_ref().and(best::motion_file());
+    let mut still = best::load_still(motion_file.as_deref());
     // a game left with a score above the best becomes the best
     let mut keep = |score: u32| {
         if score > best {
@@ -909,6 +925,10 @@ async fn main() {
         if is_key_pressed(KeyCode::M) {
             speakers.toggle_mute();
         }
+        if is_key_pressed(KeyCode::F) {
+            still = !still;
+            best::save_still(motion_file.as_deref(), still);
+        }
         // the key that starts a game is not also that game's first move
         let mut input = Input::read();
         if screen == Screen::Title {
@@ -927,10 +947,10 @@ async fn main() {
                 desk.restart(next_song(&mut song));
                 input = Input::default();
             } else {
-                title.tick(dt);
+                title.tick(dt, still);
                 desk.frame(false, dt);
                 speakers.obey(desk.orders());
-                title.draw(game.best, speakers.muted(), &ty);
+                title.draw(game.best, speakers.muted(), still, &ty);
                 next_frame().await;
                 continue;
             }
@@ -961,6 +981,7 @@ async fn main() {
             game.update(input, dt);
         }
         // effects and sound only listen: they take what happened and never hand anything back
+        fx.set_still(still); // after any new game made a new `Fx` this frame
         let score = game.score;
         for event in game.events.drain(..) {
             if event == Event::GameOver {

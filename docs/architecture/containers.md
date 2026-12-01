@@ -39,7 +39,7 @@ flowchart LR
 Seven files, and an eighth, `src/stage.rs`, that is compiled only for the
 [sound bench](../development.md#the-sound-bench). `src/title.rs` draws the
 title screen, `src/ui.rs` the type, `src/tile.rs` a cell, and `src/best.rs`
-reads and writes the best score. `src/fx.rs` holds the visual effects: the `Fx` type and its tests.
+reads and writes the best score and the choice of less motion. `src/fx.rs` holds the visual effects: the `Fx` type and its tests.
 See [Effects](../reference/effects.md). `src/sound.rs` holds the sound: the
 `Desk` and `Speakers` types and their tests. See
 [Sound](../reference/sound.md). `src/main.rs` holds the rest: the
@@ -73,8 +73,8 @@ font. See [Rendering and layout](../reference/rendering-and-layout.md#type).
 
 | Absent | Evidence in the source |
 | --- | --- |
-| Files, but one | One file: the best score, read and written by `src/best.rs`. No other `std::fs` call. The 22 sounds and the 2 font files in `assets/` are compiled into the binary with `include_bytes!`. |
+| Files, but two | Two one-line files, the best score and the choice of less motion, read and written by `src/best.rs`. No other `std::fs` call. The 22 sounds and the 2 font files in `assets/` are compiled into the binary with `include_bytes!`. |
 | Network | No socket or HTTP call, and no networking crate in `Cargo.lock`. |
-| Configuration | No command-line argument, environment variable or settings file is read. Every tuning value is a `const` or a literal in the code. |
+| Configuration | No command-line argument or settings file is read; the only environment variables read are those that locate the data directory. The one choice a player can keep is less motion, a key and a one-word file, not a setting screen. Every tuning value is a `const` or a literal in the code. |
 | Threads and background work | `main` is `async` because macroquad requires it. It awaits `Speakers::load()` once, at start, and `next_frame()` every frame. macroquad runs its mixer on a thread of its own. |
 | Other input devices | No mouse, touch or gamepad call. |

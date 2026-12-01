@@ -34,7 +34,7 @@ adapting to it. Random pieces are the identity of the game, not a side feature.
   screen with its own looping theme; Enter or Space starts a game, Esc quits.
 - Sessions are short and interruptible; the player may leave at any moment.
 - Keyboard only: arrows to move, rotate and soft-drop, Space to hard-drop, P to pause,
-  M to mute, R for a new game and Esc for the title (only when paused or over).
+  M to mute, F for less motion, R for a new game and Esc for the title (only when paused or over).
 
 ## Capabilities and Constraints
 
