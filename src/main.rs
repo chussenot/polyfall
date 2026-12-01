@@ -550,7 +550,8 @@ impl Game {
         }
     }
 
-    fn draw(&self, fx: &Fx, ty: &Type) {
+    /// `muted`: whether sound is off, which the key list says; the game itself never knows.
+    fn draw(&self, fx: &Fx, ty: &Type, muted: bool) {
         // fixed logical view: miniquad shrinks the logical screen on scaled displays, which cropped the layout
         let view = |down: f32| {
             set_camera(&Camera2D::from_display_rect(Rect::new(
@@ -564,7 +565,7 @@ impl Game {
         view(fx.kick_px()); // an impact knocks the well down a few units; the side panel stays put
         self.draw_well(fx);
         view(0.0);
-        self.draw_panel(fx, ty);
+        self.draw_panel(fx, ty, muted);
         self.draw_overlay(fx, ty);
     }
 
@@ -663,7 +664,7 @@ impl Game {
 
     /// Everything right of the well, in the order it matters: the score, the best, lines and
     /// level, the next piece, the one after, the keys.
-    fn draw_panel(&self, fx: &Fx, ty: &Type) {
+    fn draw_panel(&self, fx: &Fx, ty: &Type, muted: bool) {
         let px = W as f32 * CELL + 20.0;
         let label = |s: &str, x: f32, y: f32, color: Color| {
             ty.caps(s, x, y, ui::LABEL, color, ui::TRACK);
@@ -756,7 +757,8 @@ impl Game {
             (&[Key::Down], "soft drop"),
             (&[Key::Name("Space")], "hard drop"),
             (&[Key::Name("P")], "pause"),
-            (&[Key::Name("M")], "mute"),
+            // what M will do, as on the title: "sound on" is also the only sign that it is off
+            (&[Key::Name("M")], if muted { "sound on" } else { "mute" }),
         ];
         for (i, (caps, action)) in keys.iter().enumerate() {
             ty.key_row(caps, action, px, 506.0 + i as f32 * 25.0, 1.0);
@@ -996,7 +998,7 @@ async fn main() {
         if !game.paused {
             fx.tick(dt); // a pause freezes effects with the game; the end does not
         }
-        game.draw(&fx, &ty);
+        game.draw(&fx, &ty, speakers.muted());
         next_frame().await
     }
 }
