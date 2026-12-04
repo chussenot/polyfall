@@ -68,7 +68,7 @@ in `Desk::on`, `Desk::frame` and `level()`.
 | No room for the next piece (`GameOver`) | `GameOver` | Music: the motif slower and lower, strings and horns, 11 s | 0.70 | +4.7 | Good as a cue. The song stops with a hard cut (section 2). |
 | Pause, resume (P or idle) | `Pause`, `Resume` | Glass: A5 E5 down, E5 A5 up | 0.20 | -3.8, -3.4 | Good. |
 | New game (R, or start from the title) | `NewGame` | Glass: D5 A5 D6 | 0.22 | -0.9 | Good. |
-| Title screen opens | `Title` (loop) | Music | 0.60 | bed | Good. |
+| Title screen opens | `Title` (loop), rising from silence over 2.5 s | Music | 0.60 | bed | Good. |
 | Game starts | one of `Theme`, `ThemeFrench`, `ThemePunk` (loop) | Music | 0.60 each | bed | See section 2. |
 
 **Events without a sound**

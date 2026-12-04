@@ -181,6 +181,7 @@ const FADE_OUT: f32 = 0.2; // seconds the theme takes to leave on a pause
 const FADE_IN: f32 = 0.3; // and to return
 const OVER_FADE: f32 = 0.15; // seconds the song takes to leave at the end of a game: a cut can click
 const TITLE_FADE: f32 = 1.2; // seconds the title theme takes to leave once a game starts
+const TITLE_RISE: f32 = 2.5; // and to come in from silence when the title screen opens
 
 /// Decibels the theme drops by while rows clear, by rows cleared at once.
 const CLEAR_DUCK: [f32; 5] = [0.0, -1.5, -3.0, -5.0, -6.0];
@@ -211,6 +212,12 @@ pub enum Order {
     Stop(Cue),
 }
 
+/// The title theme's volume at `factor` (0 silent, 1 full). Equal power: crossed with the game's
+/// theme the sum does not dip in the middle, and a rise is not heard as late.
+fn title_volume(factor: f32) -> f32 {
+    level(Cue::Title) * (factor * std::f32::consts::FRAC_PI_2).sin()
+}
+
 fn gain(db: f32) -> f32 {
     10f32.powf(db / 20.0)
 }
@@ -232,6 +239,7 @@ pub struct Desk {
     song: Cue,   // the song this game is played to: one of `Cue::SONGS`
     title: f32,  // the title theme, as a factor on its level: 1 on the title screen, then fading
     title_fading: bool,
+    title_rising: bool,
 }
 
 impl Desk {
@@ -259,18 +267,20 @@ impl Desk {
             song,
             title: 0.0,
             title_fading: false,
+            title_rising: false,
         };
         desk.orders.push(Order::Loop(song, desk.music));
         desk
     }
 
-    /// A desk for the title screen: the title theme plays, and nothing of a game.
+    /// A desk for the title screen: the title theme comes in from silence over `TITLE_RISE`,
+    /// counted from the first frame (after the splash), and nothing of a game plays.
     pub fn title() -> Self {
         let mut desk = Desk::new();
         desk.orders.clear();
-        desk.orders.push(Order::Loop(Cue::Title, level(Cue::Title)));
+        desk.orders.push(Order::Loop(Cue::Title, 0.0));
         desk.over = true; // no game theme to steer
-        desk.title = 1.0;
+        desk.title_rising = true;
         desk
     }
 
@@ -416,14 +426,19 @@ impl Desk {
         } else {
             (self.fade + dt / FADE_IN).min(1.0)
         };
+        if self.title_rising {
+            self.title = (self.title + dt / TITLE_RISE).min(1.0);
+            self.title_rising = self.title < 1.0;
+            self.orders
+                .push(Order::Volume(Cue::Title, title_volume(self.title)));
+        }
         if self.title_fading {
             self.title = (self.title - dt / TITLE_FADE).max(0.0);
             if self.title == 0.0 {
                 self.title_fading = false;
                 self.orders.push(Order::Stop(Cue::Title));
             } else {
-                // equal power: the sum of the two themes does not dip in the middle
-                let volume = level(Cue::Title) * (self.title * std::f32::consts::FRAC_PI_2).sin();
+                let volume = title_volume(self.title);
                 self.orders.push(Order::Volume(Cue::Title, volume));
             }
         }
@@ -447,7 +462,7 @@ impl Desk {
     /// Started from the title screen, the title theme is not cut: it fades out under the
     /// game's theme in `TITLE_FADE`.
     pub fn restart(&mut self, song: Cue) {
-        let from_title = self.title > 0.0;
+        let (from_title, title) = (self.title > 0.0 || self.title_rising, self.title);
         let mut orders = std::mem::take(&mut self.orders);
         orders.clear();
         orders.extend(
@@ -458,7 +473,7 @@ impl Desk {
         );
         *self = Desk::playing(song);
         if from_title {
-            self.title = 1.0;
+            self.title = title; // a game started mid-rise fades out from where the rise got to
             self.title_fading = true;
         }
         orders.append(&mut self.orders);
@@ -942,11 +957,14 @@ mod tests {
     #[test]
     fn the_title_screen_plays_the_title_theme_and_nothing_else() {
         let mut d = Desk::title();
-        assert_eq!(
-            taken(&mut d),
-            vec![Order::Loop(Cue::Title, level(Cue::Title))]
-        );
-        // it holds steady for as long as the screen is up
+        assert_eq!(taken(&mut d), vec![Order::Loop(Cue::Title, 0.0)]);
+        // it comes in from silence, rising every frame, and arrives at its level
+        let (volumes, stopped) = title_after(&mut d, TITLE_RISE + 0.1);
+        assert!(!stopped);
+        assert!(volumes.windows(2).all(|w| w[1] >= w[0]));
+        assert!(volumes[0] < 0.1 * level(Cue::Title));
+        assert_eq!(*volumes.last().unwrap(), level(Cue::Title));
+        // then it holds steady for as long as the screen is up
         assert_eq!(title_after(&mut d, 30.0), (vec![], false));
     }
 
@@ -954,6 +972,7 @@ mod tests {
     fn a_game_started_from_the_title_fades_the_title_theme_out_under_the_game_theme() {
         let mut d = Desk::title();
         taken(&mut d);
+        title_after(&mut d, TITLE_RISE);
         d.restart(Cue::Theme);
         let orders = taken(&mut d);
         assert!(!orders.contains(&Order::Stop(Cue::Title)));
@@ -1006,8 +1025,13 @@ mod tests {
         let orders = taken(&mut d);
         let n = Cue::ALL.len();
         assert_eq!(orders[..n], Cue::ALL.map(Order::Stop));
-        assert_eq!(orders[n..], [Order::Loop(Cue::Title, level(Cue::Title))]);
-        // the duck of the cut clear is gone with the game
+        assert_eq!(orders[n..], [Order::Loop(Cue::Title, 0.0)]);
+        // the duck of the cut clear is gone with the game: only the title theme's rise is heard
+        d.frame(false, TITLE_RISE);
+        assert_eq!(
+            taken(&mut d),
+            [Order::Volume(Cue::Title, level(Cue::Title))]
+        );
         d.frame(false, 2.0);
         assert!(taken(&mut d).is_empty());
     }
