@@ -56,10 +56,12 @@ pub enum Cue {
     Pause,
     Resume,
     NewGame,
+    // the studio's sting, played over the splash screen
+    Logo,
 }
 
 impl Cue {
-    const ALL: [Cue; 22] = [
+    const ALL: [Cue; 23] = [
         Cue::Title,
         Cue::Theme,
         Cue::ThemeFrench,
@@ -82,6 +84,7 @@ impl Cue {
         Cue::Pause,
         Cue::Resume,
         Cue::NewGame,
+        Cue::Logo,
     ];
     /// The songs a game can be played to: one is picked for each new game.
     pub const SONGS: [Cue; 3] = [Cue::Theme, Cue::ThemeFrench, Cue::ThemePunk];
@@ -119,6 +122,7 @@ impl Cue {
             Cue::Pause => asset!("sfx/pause.wav"),
             Cue::Resume => asset!("sfx/resume.wav"),
             Cue::NewGame => asset!("sfx/new_game.wav"),
+            Cue::Logo => asset!("sfx/logo.wav"),
         }
     }
 }
@@ -151,6 +155,7 @@ fn level(cue: Cue) -> f32 {
         Cue::Pause => 0.20, // -14 dB
         Cue::Resume => 0.20, // -14 dB
         Cue::NewGame => 0.22, // -13 dB
+        Cue::Logo => 0.60,  //  -4.4 dB: as loud as the title theme it hands over to
     };
     balance * MASTER
 }
@@ -181,6 +186,17 @@ const TITLE_FADE: f32 = 1.2; // seconds the title theme takes to leave once a ga
 const CLEAR_DUCK: [f32; 5] = [0.0, -1.5, -3.0, -5.0, -6.0];
 /// The level-up cue hangs for two seconds: the theme makes room for all of it.
 const LEVEL_UP_DUCK: (f32, f32) = (-4.0, 1.8);
+
+/// The order that starts the splash's sting. The splash comes before any game and has no desk
+/// of its own: it asks the speakers directly.
+pub fn logo() -> Order {
+    Order::Play(Cue::Logo, level(Cue::Logo))
+}
+
+/// The order that cuts the sting, for a splash skipped before it ends.
+pub fn cut_logo() -> Order {
+    Order::Stop(Cue::Logo)
+}
 
 /// What the desk asks of the speakers.
 #[derive(Debug, Clone, Copy, PartialEq)]

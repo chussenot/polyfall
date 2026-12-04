@@ -111,6 +111,7 @@ the two music cues use 400 ms.
 | `GameOver` | The next piece has no room (`GameOver`). | The motif, slower and lower. It replaces the theme. | 0.70 | -11.5 | +4.7 |
 | `Pause`, `Resume` | The game pauses or resumes, by P or by itself. | Two glass notes: down for pause, up for resume. | 0.20 | -20.0 | -3.8 |
 | `NewGame` | R starts a new game. | Three glass notes, rising. | 0.22 | -19.1 | -0.9 |
+| `Logo` | The splash's first frame. | The sting of the Bash Games logo, 4.7 s: a thump, a breath of air and a three-note glass chirp as the screen warms up, six plucked stamps climbing an open stack of E and A, the stack held as the name is drawn, a glint for the cursor, then a fade. It plays before any theme and is cut if the splash is skipped. See [Splash](splash.md). | 0.60 | -10.4 | plays alone |
 | `Title` | The title screen opens. | The opening theme: the game theme's chords and cells, slower and calmer, 46 s round. It fades out under `Theme` when a game starts. | 0.60 | -10.8 | +6.2 |
 | `Theme`, `ThemeFrench`, `ThemePunk` | A game starts: the theme for the first game, then one of the other two songs than the last, at random. | The game's songs, each looping: the theme; the same chords and cells as French-touch house; the same as 8-bit punk with distortion. | 0.60 | -10.9 | 0 |
 

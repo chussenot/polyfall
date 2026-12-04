@@ -36,9 +36,10 @@ flowchart LR
 
 ## The game code
 
-Seven files, and an eighth, `src/stage.rs`, that is compiled only for the
-[sound bench](../development.md#the-sound-bench). `src/title.rs` draws the
-title screen, `src/ui.rs` the type, `src/tile.rs` a cell, and `src/best.rs`
+Eight files, and a ninth, `src/stage.rs`, that is compiled only for the
+[sound bench](../development.md#the-sound-bench). `src/splash.rs` plays the
+studio's logo before the title screen (see [Splash](../reference/splash.md)),
+`src/title.rs` draws the title screen, `src/ui.rs` the type, `src/tile.rs` a cell, and `src/best.rs`
 reads and writes the best score and the choice of less motion. `src/fx.rs` holds the visual effects: the `Fx` type and its tests.
 See [Effects](../reference/effects.md). `src/sound.rs` holds the sound: the
 `Desk` and `Speakers` types and their tests. See

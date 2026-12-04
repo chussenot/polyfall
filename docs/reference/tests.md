@@ -185,6 +185,18 @@ check behaviour, not exact levels. [Sound](sound.md) describes what they test.
 | `back_to_the_title_stops_the_game_and_starts_the_title_theme` | `back_to_title` stops every cue, loops `Title`, and leaves no duck behind. |
 | `every_cue_has_a_file_and_a_level_that_cannot_clip_alone` | Every cue has a file compiled in and a level between 0 and 1, and its index is its place in `Cue::ALL`. |
 
+### Splash
+
+The pure half of `src/splash.rs`, run without a window. The drawing is `Show`, which is looked at, not tested.
+
+| Test | What it proves |
+| --- | --- |
+| `the_shipped_pack_rebuilds_the_finished_logo` | The packed logo is 1280 by 720 at 25.4 ms a frame and fits in `DURATION`. The first frame is black and the second is not; the differences added up to the last frame give exactly the finished picture stored whole, opaque; going back starts again from the first. |
+| `a_damaged_pack_is_an_error_never_a_panic` | Bytes that are not a pack, a pack cut short at four places and a pack with the wrong version are errors. |
+| `the_clock_plays_each_frame_then_holds_the_last` | The frame is the elapsed time over the period, held on the last; with less motion the finished picture shows from the start. The splash is over at `DURATION`, or at `STILL_DURATION` with less motion. |
+| `a_picture_is_handed_over_once` | A frame is returned when it changes and not again while it holds; the finished picture of less motion is returned once. |
+| `the_logo_keeps_its_shape_centered_in_the_window` | In the 560 by 660 window the 16:9 logo is 560 by 315 with bars above and below; in a wider window the bars are at the sides. |
+
 ### Staging keys
 
 These tests are in `src/stage.rs` and run only with the `stage` feature. They

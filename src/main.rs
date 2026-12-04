@@ -3,6 +3,7 @@ use macroquad::prelude::*;
 mod best;
 mod fx;
 mod sound;
+mod splash;
 #[cfg(feature = "stage")]
 mod stage;
 mod tile;
@@ -10,6 +11,7 @@ mod title;
 mod ui;
 use fx::{alpha, ease_out, Fx};
 use sound::{Cue, Desk, Speakers};
+use splash::Show;
 use tile::Tile;
 use title::Title;
 use ui::{Key, Type};
@@ -868,9 +870,10 @@ fn fall_interval(level: u32) -> f32 {
     (0.6 * 0.88f32.powi(level as i32)).max(0.08)
 }
 
-/// What the window shows: the title screen, or a game.
+/// What the window shows: the studio's splash, the title screen, or a game.
 #[derive(PartialEq)]
 enum Screen {
+    Splash,
     Title,
     Play,
 }
@@ -898,9 +901,17 @@ async fn main() {
         }
         best
     };
-    // the sound bench presses game keys from its first second: a staged build skips the title
+    // the studio's logo comes first; the sound bench presses game keys from its first second,
+    // so a staged build skips the splash and the title both
+    let mut splash = if cfg!(feature = "stage") {
+        None
+    } else {
+        Show::start(still)
+    };
     let mut screen = if cfg!(feature = "stage") {
         Screen::Play
+    } else if splash.is_some() {
+        Screen::Splash
     } else {
         Screen::Title
     };
@@ -911,7 +922,9 @@ async fn main() {
     let mut fx = Fx::start();
     let mut speakers = Speakers::load().await;
     let mut song = Cue::Title; // the song of the last game; none yet, so the first is the theme
-    let mut desk = if screen == Screen::Title {
+                               // the title theme is asked for now but heard when the title screen first drains the desk,
+                               // after the splash
+    let mut desk = if screen != Screen::Play {
         Desk::title()
     } else {
         Desk::new()
@@ -921,6 +934,28 @@ async fn main() {
         if is_quit_requested() {
             keep(game.score); // a game closed in mid-play still counts
             break;
+        }
+        if screen == Screen::Splash {
+            // any key or click skips it, and that press does nothing else
+            let skip =
+                get_last_key_pressed().is_some() || is_mouse_button_pressed(MouseButton::Left);
+            let step = splash
+                .as_mut()
+                .expect("the splash screen has its show")
+                .frame();
+            if step.first {
+                speakers.obey(std::iter::once(sound::logo()));
+            }
+            if skip || step.done {
+                if skip {
+                    speakers.obey(std::iter::once(sound::cut_logo()));
+                }
+                screen = Screen::Title;
+                splash = None;
+                title = Title::default();
+            }
+            next_frame().await;
+            continue;
         }
         if is_key_pressed(KeyCode::M) {
             speakers.toggle_mute();

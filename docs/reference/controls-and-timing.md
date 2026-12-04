@@ -30,6 +30,7 @@ The program reads ten keys. They cannot be remapped.
 | Space | Hard drop: move the piece down until it stops, and lock it. | Playing | `Game::update`, `Game::hard_drop` |
 | P | Pause or resume. | Not over | `main` |
 | R | Start a new game. | Over or paused | `main` |
+| Any key, a mouse click | During the splash: skip it. That press does nothing else. See [Splash](splash.md). | Splash | `main`, `splash::Show` |
 | Enter, Space | On the title screen: start a game. | Title screen | `main` |
 | Esc | On the title screen: quit. During a pause or after the game ends: back to the title screen. | Title, paused or over | `main` |
 | M | Mute every sound, or bring it back. Sounds already playing are silenced too. | Always | `main`, `Speakers::toggle_mute` |

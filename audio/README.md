@@ -1,7 +1,7 @@
 # Polyfall music and sound
 
 Scores for [sonomorph](https://github.com/chussenot/sonomorph)'s advanced engine:
-four of music, and sixteen sound effects in `sfx/`. The game plays them from
+four of music, and seventeen sound effects in `sfx/`. The game plays them from
 `assets/`: see "In the game" below.
 
 | Score | What | Length |
@@ -95,6 +95,7 @@ the ear can tell what kind of thing happened:
 | --- | --- | --- |
 | Contact: what the piece physically does | `move_left`, `move_right`, `rotate`, `blocked`, `soft_drop`, `lock`, `hard_drop` | Short filtered noise and low sines. Dry, no pitch to speak of. |
 | Glass: what the rules do | `clear_1` to `clear_5`, `pause`, `resume`, `new_game` | A struck-bar tone: three sines at 1, 2.76 and 5.40 times the pitch. |
+| The studio's sting | `logo` | The Bash Games splash's 4.7 s: a thump, a chirp of glass, six plucked stamps and a held open stack, timed to the animation (`src/splash.rs`). |
 
 Every tuned note is a D, an E or an A, the notes that sit over every chord of
 the theme. A row clear plays one glass note per row, so the count can be heard.

@@ -15,9 +15,10 @@ new to the code.
 
 Polyfall is a single-player falling-block puzzle game for a desktop window. It
 is written in Rust with the macroquad 0.4 library. The game and its unit tests are in `src/main.rs`. The visual effects are in
-`src/fx.rs` and the sound in `src/sound.rs`, each with its own tests. Four
-small modules do one job each: `src/title.rs` the title screen, `src/ui.rs` the
-type, `src/tile.rs` the drawing of a cell, `src/best.rs` what is kept between runs.
+`src/fx.rs` and the sound in `src/sound.rs`, each with its own tests. Five
+small modules do one job each: `src/splash.rs` the studio's logo before the title,
+`src/title.rs` the title screen, `src/ui.rs` the type, `src/tile.rs` the drawing of a
+cell, `src/best.rs` what is kept between runs.
 
 ![Polyfall: a piece falling into the well, with the two upcoming pieces shown in the side panel](assets/screenshot.png)
 

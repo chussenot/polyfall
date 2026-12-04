@@ -38,7 +38,7 @@ TRIM = {
     "move_left": 3.3, "move_right": 3.6, "rotate": -3.6, "blocked": -18.4,
     "soft_drop": 7.6, "touch": -22.8, "lock": -6.7, "hard_drop": -10.3,
     "clear_1": -2.4, "clear_2": -4.6, "clear_3": -4.9, "clear_4": -11.0,
-    "clear_5": -11.1, "pause": -1.5, "resume": -1.1, "new_game": -2.8,
+    "clear_5": -11.1, "pause": -1.5, "resume": -1.1, "new_game": -2.8, "logo": -11.7,
 }
 
 
@@ -282,6 +282,56 @@ def ui(name, title, pitches, gap, ring, vel=78):
     c.write()
 
 
+def logo():
+    """The sting of the splash (src/splash.rs): the Bash Games logo coming on. At tempo 60 a
+    second is a beat, so every time here is the animation's own: the screen warms up (a thump,
+    a breath of air, a three-note glass chirp), six stamps climb an open stack of E and A, one
+    every 0.3556 s from 1.05 s, and on the sixth the name is drawn: the open stack held, a
+    thump under it. A glint for the cursor at 3.85 s, then it fades with the picture's hold.
+    No third anywhere, and only D, E and A, like every tuned note here, so the title theme
+    that follows takes over without a clash."""
+    c = Cue("logo", "logo", 4.7, seed=7)
+    c.aux("aux space reverb preset=hall rt60=1.6 gain=-3")
+    glass(c, 0.5, "send=space:-9")
+    c.inst("thump", "synth wave=sine pitchenv=24 pitchtime=0.06 drive=0.2 "
+                    "attack=0.002 decay=0.25 sustain=0 release=0.08")
+    c.inst("air", "synth gain=-6 wave=noise filter=bp cutoff=1800 res=0.3 keytrack=0 "
+                  "attack=0.15 decay=0.2 sustain=0 release=0.3 send=space:-8")
+    c.inst("pluck", "synth wave=pulse pw=0.25 filter=lp cutoff=3200 keytrack=0.5 fenv=1 fattack=0.001 "
+                    "fdecay=0.08 fsustain=0 attack=0.001 decay=0.22 sustain=0 release=0.1 send=space:-12")
+    c.inst("tick", "synth gain=-4 wave=noise filter=hp cutoff=7000 res=0.2 keytrack=0 "
+                   "attack=0.0005 decay=0.02 sustain=0 release=0.015")
+    c.inst("bass", "synth wave=triangle attack=0.004 decay=0.6 sustain=0 release=0.2")
+    c.inst("hold", "synth wave=triangle stack=3 detune=7 spread=0.7 filter=lp cutoff=2200 keytrack=0.3 "
+                   "attack=0.03 decay=0 sustain=0.8 release=0.5 send=space:-6")
+    # the screen coming on
+    c.note(0, 0.3, "thump", "E1", 100)
+    c.note(0, 0.6, "air", "C4", 70)
+    for k, pitch in enumerate(("E5", "A5", "E6")):
+        ping(c, 0.05 + 0.07 * k, pitch, 70 - 8 * k, 0.25)
+    # the six stamps
+    stamps = [1.05 + k * 0.35556 for k in range(6)]
+    for k, (at, pitch) in enumerate(zip(stamps, ("E4", "A4", "E5", "A5", "E6", "A6"))):
+        c.note(at, 0.3, "pluck", pitch, 62 + 5 * k)
+        ping(c, at, midi(pitch) + 12, 50 + 4 * k, 0.2)
+        c.note(at, 0.04, "tick", "C4", 50)
+    for at, pitch in ((stamps[0], "E2"), (stamps[3], "A2")):
+        c.note(at, 0.6, "bass", pitch, 85)
+    # the name: the open stack held to the end of the picture's animation
+    bloom = stamps[5]
+    for pitch in ("E3", "A3", "E4", "A4", "E5"):
+        c.note(bloom, 4.0 - bloom, "hold", pitch, 72)
+    c.note(bloom, 0.3, "thump", "E1", 90)
+    c.note(bloom, 1.0, "bass", "E2", 70)
+    # the cursor's glint
+    ping(c, 3.85, "E6", 60, 0.3)
+    ping(c, 3.92, "A6", 50, 0.4)
+    # the picture holds still and the sound goes: a lane is dB on top of the master's, so the fade
+    # runs from 0 down
+    c.aux("ramp master.gain 3.7 4.5 0 -40 lin")
+    c.write()
+
+
 if __name__ == "__main__":
     move("move_left", -1)
     move("move_right", 1)
@@ -296,4 +346,5 @@ if __name__ == "__main__":
     ui("pause", "pause", ("A5", "E5"), 0.065, 0.11, vel=72)
     ui("resume", "resume", ("E5", "A5"), 0.065, 0.11, vel=72)
     ui("new_game", "new game", ("D5", "A5", "D6"), 0.05, 0.16)
+    logo()
     print(f"{len(TRIM)} scores in {OUT}")
