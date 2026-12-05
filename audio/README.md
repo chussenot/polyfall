@@ -132,13 +132,13 @@ level of each layer inside an effect. `tools/sound/README.md` has the rest.
 ## Hearing it
 
 ```bash
-cargo install --git https://github.com/chussenot/sonomorph --tag 0.3.0 \
+cargo install --git https://github.com/chussenot/sonomorph --tag 0.4.0 \
   --features render,render-advanced --bin sonomorph-render sonomorph
 sonomorph-render audio/theme.score theme.wav
 ```
 
 This needs a C compiler. The theme renders in about 8 seconds. The files
-in `assets/` were rendered with Sonomorph 0.3.0 (tag `0.3.0`): install
+in `assets/` were rendered with Sonomorph 0.4.0 (tag `0.4.0`): install
 that tag, so that re-rendering after a change to one score changes that
 file and no other. A newer engine goes in with its own commit, re-rendering
 everything, once its renders have been checked (`mise run sound-check`).
